@@ -1,0 +1,6 @@
+# Local test VMs: disk images, private SSH keys and a test root password
+vm/
+vm10/
+
+# Reports from real hosts are confidential
+solaudit-*.html

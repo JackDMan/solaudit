@@ -1,0 +1,3133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solaris security audit - unknown</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--fg:#1c2330;--mu:#5d6778;--bd:#d9dde4;--code:#f0f2f5;--codefg:#1c2330;
+--high:#b3261e;--medium:#c25e00;--low:#8a6d00;--pass:#1e7b3c;--info:#1f5fa8;--skip:#6b7280;--link:#1f5fa8}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--fg:#e4e8ef;--mu:#9aa5b5;--bd:#303745;--code:#11141a;--codefg:#d6dbe4;
+--high:#f2726a;--medium:#f0a24f;--low:#dcc04a;--pass:#5fc986;--info:#74aef0;--skip:#9aa3b0;--link:#74aef0}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:24px;margin:0 0 4px}
+h2{font-size:18px;margin:32px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--bd)}
+h4{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);margin:16px 0 6px}
+a{color:var(--link)}
+.sub{color:var(--mu);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:16px;margin-bottom:16px}
+.meta{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}
+.meta dt{color:var(--mu)}.meta dd{margin:0;word-break:break-word}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:16px}
+.tile{background:var(--card);border:1px solid var(--bd);border-top:4px solid var(--c);border-radius:8px;padding:10px 12px}
+.tile b{display:block;font-size:26px;line-height:1.1;color:var(--c)}
+.tile span{font-size:12px;color:var(--mu);text-transform:uppercase;letter-spacing:.05em}
+.idx{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.idx b{font-size:34px;color:var(--c)}
+.bar{flex:1;min-width:160px;height:12px;background:var(--code);border-radius:6px;overflow:hidden;border:1px solid var(--bd)}
+.bar i{display:block;height:100%;background:var(--c)}
+.note{font-size:13px;color:var(--mu);margin:8px 0 0}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--bd);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mu)}
+.scroll{overflow-x:auto}
+.b{display:inline-block;min-width:66px;text-align:center;font-size:11px;font-weight:700;letter-spacing:.04em;padding:2px 8px;border-radius:4px;color:#fff;background:var(--c)}
+@media (prefers-color-scheme:dark){.b{color:#12151b}}
+.b-high,.c-high{--c:var(--high)}.b-medium,.c-medium{--c:var(--medium)}.b-low,.c-low{--c:var(--low)}
+.b-pass,.c-pass{--c:var(--pass)}.b-info,.c-info{--c:var(--info)}.b-skip,.c-skip{--c:var(--skip)}
+.tools{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--bd)}
+.tools button{font:inherit;font-size:13px;padding:5px 12px;border:1px solid var(--bd);border-radius:16px;background:var(--card);color:var(--fg);cursor:pointer}
+.tools button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.tools input{font:inherit;font-size:13px;padding:5px 10px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--fg);flex:1;min-width:140px}
+details.f{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--c);border-radius:6px;margin:8px 0}
+details.f[data-s=high]{--c:var(--high)}details.f[data-s=medium]{--c:var(--medium)}details.f[data-s=low]{--c:var(--low)}
+details.f[data-s=pass]{--c:var(--pass)}details.f[data-s=info]{--c:var(--info)}details.f[data-s=skip]{--c:var(--skip)}
+summary{cursor:pointer;padding:10px 12px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+summary .id{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;color:var(--mu);min-width:72px}
+summary .t{font-weight:600;flex:1;min-width:200px}
+.fb{padding:0 14px 14px;border-top:1px solid var(--bd)}
+.sum{white-space:pre-wrap}
+.ev{border:1px solid var(--bd);border-radius:6px;margin:8px 0;overflow:hidden}
+.cl{background:var(--code);color:var(--codefg);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;padding:8px 10px;white-space:pre-wrap;word-break:break-all;border-bottom:1px solid var(--bd);font-weight:600}
+.pr{color:var(--mu);user-select:none}
+pre{margin:0;padding:8px 10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.45;overflow-x:auto;max-height:380px;background:var(--card);color:var(--codefg)}
+.rc{font-size:11px;color:var(--mu);padding:3px 10px;border-top:1px solid var(--bd)}
+.mu{color:var(--mu);font-style:italic}
+.fix span{display:block;min-height:.6em}
+.fix code{display:block;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:var(--code);color:var(--codefg);padding:5px 10px;margin:3px 0;border-radius:4px;white-space:pre-wrap;word-break:break-all;border-left:3px solid var(--pass)}
+.fix code.l{border-left-color:var(--info)}
+footer{margin-top:40px;font-size:13px;color:var(--mu)}
+@media print{.tools{display:none}body{background:#fff}pre{max-height:none}details.f{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Solaris security audit: unknown</h1>
+<p class="sub">Read-only, offline audit generated by solaudit 1.3.1</p>
+<div class="card"><dl class="meta">
+<dt>Host</dt><dd>unknown</dd>
+<dt>Operating system</dt><dd>Oracle Solaris 10 1/13 s10x_u11wos_24a X86 (SunOS 5.10, Generic_147148-26, i386)</dd>
+<dt>Zone</dt><dd>global</dd>
+<dt>Run as</dt><dd>root</dd>
+<dt>Mode</dt><dd>standard + deep filesystem scan</dd>
+<dt>Started</dt><dd>2026-12-01 17:28:31 GMT</dd>
+<dt>Finished</dt><dd>2026-12-01 17:31:53 GMT</dd>
+<dt>Checks / commands</dt><dd>180 checks, 194 commands executed</dd>
+</dl></div>
+<div class="card c-pass"><div class="idx"><div><b>82</b> / 100</div><div class="bar"><i style="width:82%"></i></div></div>
+<p class="note">Hardening index: share of points earned by the scored checks (a passed check earns 3 points; a LOW, MEDIUM or HIGH issue loses 1, 2 or 3). INFO and SKIPPED checks are not scored. It is an indicator for tracking progress between runs, not a compliance statement.</p></div>
+<div class="tiles">
+<div class="tile c-high"><b>2</b><span>High</span></div>
+<div class="tile c-medium"><b>15</b><span>Medium</span></div>
+<div class="tile c-low"><b>56</b><span>Low</span></div>
+<div class="tile c-pass"><b>99</b><span>Passed</span></div>
+<div class="tile c-info"><b>8</b><span>Info</span></div>
+<div class="tile c-skip"><b>0</b><span>Skipped</span></div>
+</div>
+<h2>Issues found (73)</h2>
+<div class="card scroll"><table><thead><tr><th>Severity</th><th>Check</th><th>Area</th><th>Issue</th></tr></thead><tbody>
+<tr><td><span class="b b-high">HIGH</span></td><td><a href="#AUTH-005">AUTH-005</a></td><td>Accounts and authentication</td><td>Default password hashing algorithm</td></tr>
+<tr><td><span class="b b-high">HIGH</span></td><td><a href="#SSH-002">SSH-002</a></td><td>SSH</td><td>sshd_config: PermitRootLogin</td></tr>
+<tr><td><span class="b b-medium">MEDIUM</span></td><td><a href="#SYS-002">SYS-002</a></td><td>System</td><td>Release is under vendor support</td></tr>
+<tr><td><span class="b b-medium">MEDIUM</span></td><td><a href="#KRNL-001">KRNL-001</a></td><td>Kernel hardening</td><td>Non-executable stack</td></tr>
+<tr><td><span class="b b-medium">MEDIUM</span></td><td><a href="#AUTH-006">AUTH-006</a></td><td>Accounts and authentication</td><td>Existing passwords stored with a weak hash</td></tr>
+<tr><td><span class="b b-medium">MEDIUM</span></td><td><a href="#AUTH-022">AUTH-022</a></td><td>Accounts and authentication</td><td>Weak password hash algorithms still allowed</td></tr>
+<tr><td><span class="b b-medium">MEDIUM</span></td><td><a href="#AUTH-007">AUTH-007</a></td><td>Accounts and authentication</td><td>Minimum password length</td></tr>
+<tr><td><span class="b b-medium">MEDIUM</span></td><td><a href="#AUTH-012">AUTH-012</a></td><td>Accounts and authentication</td><td>Account lockout after failed logins</td></tr>
+<tr><td><span class="b b-medium">MEDIUM</span></td><td><a href="#FILE-102">FILE-102</a></td><td>File permissions</td><td>World-writable files and directories without sticky bit</td></tr>
+<tr><td><span class="b b-medium">MEDIUM</span></td><td><a href="#NET-108">NET-108</a></td><td>Network</td><td>Network parameter ip_ignore_redirect</td></tr>
+<tr><td><span class="b b-medium">MEDIUM</span></td><td><a href="#NET-109">NET-109</a></td><td>Network</td><td>Network parameter ip6_ignore_redirect</td></tr>
+<tr><td><span class="b b-medium">MEDIUM</span></td><td><a href="#NET-115">NET-115</a></td><td>Network</td><td>Network parameter tcp_strong_iss</td></tr>
+<tr><td><span class="b b-medium">MEDIUM</span></td><td><a href="#NET-020">NET-020</a></td><td>Network</td><td>Host firewall</td></tr>
+<tr><td><span class="b b-medium">MEDIUM</span></td><td><a href="#SSH-013">SSH-013</a></td><td>SSH</td><td>sshd: weak ciphers, MACs, key exchange and host key algorithms</td></tr>
+<tr><td><span class="b b-medium">MEDIUM</span></td><td><a href="#SSH-017">SSH-017</a></td><td>SSH</td><td>SSH host keys: type and size</td></tr>
+<tr><td><span class="b b-medium">MEDIUM</span></td><td><a href="#CRYPT-006">CRYPT-006</a></td><td>Cryptography and certificates</td><td>Web server TLS protocols and ciphers</td></tr>
+<tr><td><span class="b b-medium">MEDIUM</span></td><td><a href="#PKG-001">PKG-001</a></td><td>Software and patching</td><td>Installed patch / SRU level</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#BOOT-001">BOOT-001</a></td><td>Boot and physical access</td><td>Firmware / boot loader password</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#BOOT-003">BOOT-003</a></td><td>Boot and physical access</td><td>Keyboard abort sequence</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#KRNL-006">KRNL-006</a></td><td>Kernel hardening</td><td>Default user privileges (hard links, process visibility)</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#AUTH-008">AUTH-008</a></td><td>Accounts and authentication</td><td>Password complexity and history</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#AUTH-009">AUTH-009</a></td><td>Accounts and authentication</td><td>Default password aging</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#AUTH-010">AUTH-010</a></td><td>Accounts and authentication</td><td>Accounts with a password that never expires</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#AUTH-014">AUTH-014</a></td><td>Accounts and authentication</td><td>Login defaults (/etc/default/login)</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#AUTH-019">AUTH-019</a></td><td>Accounts and authentication</td><td>cron and at restricted to authorised users</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#AUTH-020">AUTH-020</a></td><td>Accounts and authentication</td><td>Idle shell session timeout</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#AUTH-021">AUTH-021</a></td><td>Accounts and authentication</td><td>Login warning banner</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#AUTH-027">AUTH-027</a></td><td>Accounts and authentication</td><td>PAM: host-trust and always-succeed modules</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#AUTH-030">AUTH-030</a></td><td>Accounts and authentication</td><td>Secure RPC: default 'nobody' keys disabled</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#AUTH-031">AUTH-031</a></td><td>Accounts and authentication</td><td>Default umask for login shells</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#AUTH-032">AUTH-032</a></td><td>Accounts and authentication</td><td>Inactive accounts are locked automatically</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#AUTH-039">AUTH-039</a></td><td>Accounts and authentication</td><td>root home directory</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#AUTH-041">AUTH-041</a></td><td>Accounts and authentication</td><td>System accounts are denied FTP access</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#NET-104">NET-104</a></td><td>Network</td><td>Network parameter ip_respond_to_echo_broadcast</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#NET-110">NET-110</a></td><td>Network</td><td>Network parameter ip_send_redirects</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#NET-111">NET-111</a></td><td>Network</td><td>Network parameter ip_strict_dst_multihoming</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#NET-119">NET-119</a></td><td>Network</td><td>Network parameter ip6_strict_dst_multihoming</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#NET-113">NET-113</a></td><td>Network</td><td>Network parameter tcp_conn_req_max_q0</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#NET-114">NET-114</a></td><td>Network</td><td>Network parameter tcp_conn_req_max_q</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#NET-116">NET-116</a></td><td>Network</td><td>Network parameter ip_respond_to_echo_multicast</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#NET-117">NET-117</a></td><td>Network</td><td>Network parameter ip6_respond_to_echo_multicast</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#NET-118">NET-118</a></td><td>Network</td><td>Network parameter ip6_send_redirects</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#NET-021">NET-021</a></td><td>Network</td><td>TCP wrappers for inetd services</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#NET-031">NET-031</a></td><td>Network</td><td>SNMP default community strings</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#SVC-010">SVC-010</a></td><td>Services</td><td>CDE RPC services (ToolTalk, calendar manager) disabled</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#SVC-011">SVC-011</a></td><td>Services</td><td>Graphical login disabled</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#SVC-012">SVC-012</a></td><td>Services</td><td>Web management consoles disabled</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#SVC-017">SVC-017</a></td><td>Services</td><td>Removable media management disabled</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#SVC-027">SVC-027</a></td><td>Services</td><td>Kerberos helper services (gss, ktkt_warn) disabled</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#SVC-028">SVC-028</a></td><td>Services</td><td>Automounter (autofs) disabled</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#SVC-042">SVC-042</a></td><td>Services</td><td>Legacy management agents (WBEM, Solaris Management Console, DMI) disabled</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#SVC-033">SVC-033</a></td><td>Services</td><td>Automounter -hosts map (/net)</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#SVC-034">SVC-034</a></td><td>Services</td><td>sendmail privacy options</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#SVC-024">SVC-024</a></td><td>Services</td><td>Legacy entries in inetd.conf</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#SVC-030">SVC-030</a></td><td>Services</td><td>Services in maintenance or degraded state</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#SSH-009">SSH-009</a></td><td>SSH</td><td>sshd_config: X11Forwarding</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#SSH-010">SSH-010</a></td><td>SSH</td><td>sshd_config: ClientAliveInterval</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#SSH-011">SSH-011</a></td><td>SSH</td><td>sshd_config: Banner</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#SSH-021">SSH-021</a></td><td>SSH</td><td>sshd_config: GSSAPIAuthentication</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#SSH-015">SSH-015</a></td><td>SSH</td><td>sshd_config: LoginGraceTime</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#SSH-016">SSH-016</a></td><td>SSH</td><td>sshd_config: logins limited to named users or groups</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#CRYPT-001">CRYPT-001</a></td><td>Cryptography and certificates</td><td>OpenSSL version</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#LOG-002">LOG-002</a></td><td>Logging and auditing</td><td>Authentication events are logged to a file or log host</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#LOG-003">LOG-003</a></td><td>Logging and auditing</td><td>Logs are forwarded to a remote log host</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#LOG-004">LOG-004</a></td><td>Logging and auditing</td><td>Failed login attempts are recorded (loginlog)</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#LOG-007">LOG-007</a></td><td>Logging and auditing</td><td>Audit classes include login and administrative events</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#LOG-010">LOG-010</a></td><td>Logging and auditing</td><td>Audit policy and audit trail space</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#LOG-011">LOG-011</a></td><td>Logging and auditing</td><td>inetd logs incoming connections</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#LOG-008">LOG-008</a></td><td>Logging and auditing</td><td>Permissions of log and audit files</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#TIME-001">TIME-001</a></td><td>Time synchronisation</td><td>Time synchronisation service</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#FS-001">FS-001</a></td><td>Filesystems and storage</td><td>/var is a separate filesystem</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#FS-002">FS-002</a></td><td>Filesystems and storage</td><td>/tmp (tmpfs) has a size limit</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#PKG-003">PKG-003</a></td><td>Software and patching</td><td>Compilers installed</td></tr>
+</tbody></table></div>
+<h2>All checks</h2>
+<div class="tools" id="tools">
+<button data-f="all" class="on">All</button>
+<button data-f="issue">Issues</button>
+<button data-f="high">High</button>
+<button data-f="medium">Medium</button>
+<button data-f="low">Low</button>
+<button data-f="pass">Passed</button>
+<button data-f="info">Info</button>
+<button data-f="skip">Skipped</button>
+<input type="search" id="q" placeholder="Filter by text...">
+<button id="xp">Expand all</button>
+<button id="cl">Collapse all</button>
+</div>
+<section class="cat"><h2>System</h2>
+<details class="f" data-s="info" id="SYS-001">
+<summary><span class="b b-info">INFO</span><span class="id">SYS-001</span><span class="t">Operating system release</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Solaris 10 on i386, kernel version Generic_147148-26, zone 'global'.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> uname -a
+</div><pre>SunOS unknown 5.10 Generic_147148-26 i86pc i386 i86pc
+</pre><div class="rc">exit status 0</div></div>
+<div class="ev"><div class="cl"><span class="pr">#</span> cat /etc/release
+</div><pre>                    Oracle Solaris 10 1/13 s10x_u11wos_24a X86
+  Copyright (c) 1983, 2013, Oracle and/or its affiliates. All rights reserved.
+                            Assembled 17 January 2013
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="medium" id="SYS-002" open>
+<summary><span class="b b-medium">MEDIUM</span><span class="id">SYS-002</span><span class="t">Release is under vendor support</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">This host runs Solaris 10. Premier Support ended in January 2018 and Extended Support is scheduled to end in January 2027; security fixes are only available with an extended support contract and will stop entirely.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> uname -rv
+</div><pre>5.10 Generic_147148-26
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Confirm the dates against Oracle's Lifetime Support Policy and plan a migration to Solaris 11.4 (Solaris 10 workloads can be moved into a solaris10 branded zone as an interim step).</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SYS-003">
+<summary><span class="b b-pass">PASS</span><span class="id">SYS-003</span><span class="t">Uptime (pending kernel updates)</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Uptime is under one year (less than 1 day(s)).
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> uptime
+</div><pre>  5:28pm  up 13 min(s),  0 users,  load average: 0.05, 0.06, 0.06
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="info" id="SYS-004">
+<summary><span class="b b-info">INFO</span><span class="id">SYS-004</span><span class="t">Zones configured on this host</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Listing of zones for reference. Each non-global zone has its own accounts and services and should be audited separately by running this script inside it.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> zoneadm list -cv
+</div><pre>  ID NAME             STATUS     PATH                           BRAND    IP    
+   0 global           running    /                              native   shared
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+</section>
+<section class="cat"><h2>Boot and physical access</h2>
+<details class="f" data-s="low" id="BOOT-001" open>
+<summary><span class="b b-low">LOW</span><span class="id">BOOT-001</span><span class="t">Firmware / boot loader password</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No GRUB password is configured. Anyone with console access can edit the boot entry (for example boot single-user or with an alternate kernel module path).
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep "^[[:space:]]*(password|set superusers)" /rpool/boot/grub/grub.cfg /rpool/boot/grub/menu.lst /boot/grub/menu.lst 2&gt;/dev/null | nawk '{ print $1, $2, "[redacted]" }'
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Solaris 11.1 and later (GRUB 2): add a superuser and password_pbkdf2 entry in a custom file under /etc/grub.d and regenerate the menu with 'bootadm update-archive' / 'bootadm generate-menu'.</span>
+<span>Solaris 10 (GRUB legacy): generate a hash with grub-md5-crypt and add this line to menu.lst above the first title:</span>
+<code class="l">password --md5 &lt;hash&gt;</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="BOOT-002">
+<summary><span class="b b-pass">PASS</span><span class="id">BOOT-002</span><span class="t">Root password required for single-user mode</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Single-user mode asks for the root password (PASSREQ is not set to NO).
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> grep PASSREQ /etc/default/sulogin
+</div><pre>grep: can't open "/etc/default/sulogin"
+</pre><div class="rc">exit status 2</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="BOOT-004">
+<summary><span class="b b-pass">PASS</span><span class="id">BOOT-004</span><span class="t">Login prompts on serial ports</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No login service is running on the serial ports terma/termb.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/system/console-login:terma svc:/system/console-login:termb
+</div><pre>svcs: Pattern 'svc:/system/console-login:terma' doesn't match any instances
+svcs: Pattern 'svc:/system/console-login:termb' doesn't match any instances
+</pre><div class="rc">exit status 1</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="BOOT-005">
+<summary><span class="b b-pass">PASS</span><span class="id">BOOT-005</span><span class="t">Auxiliary (remote) consoles</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No auxiliary console devices are configured.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> consadm -p
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="BOOT-003" open>
+<summary><span class="b b-low">LOW</span><span class="id">BOOT-003</span><span class="t">Keyboard abort sequence</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">The keyboard abort sequence (Stop-A / BREAK, or F1-A on x86) is enabled. Anyone at the console - or anyone who can send a BREAK on a serial console line - can suspend the running system and drop it into the firmware or kernel debugger.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> grep KEYBOARD_ABORT /etc/default/kbd
+</div><pre># KEYBOARD_ABORT affects the default behavior of the keyboard abort
+#KEYBOARD_ABORT=disable
+#KEYBOARD_ABORT=alternate
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Edit /etc/default/kbd (takes effect at next boot, or after 'kbd -i'). On serial consoles consider 'alternate' instead, which requires the sequence CR ~ Ctrl-B:</span>
+<code class="l">KEYBOARD_ABORT=disable</code>
+</div>
+</div>
+</details>
+</section>
+<section class="cat"><h2>Kernel hardening</h2>
+<details class="f" data-s="medium" id="KRNL-001" open>
+<summary><span class="b b-medium">MEDIUM</span><span class="id">KRNL-001</span><span class="t">Non-executable stack</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">noexec_user_stack is not enabled in /etc/system. 32-bit processes run with an executable stack, which makes stack buffer overflows directly exploitable.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> grep noexec_user_stack /etc/system
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 1</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Add these lines to /etc/system and reboot at the next maintenance window:</span>
+<code class="l">set noexec_user_stack=1</code>
+<code class="l">set noexec_user_stack_log=1</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="KRNL-003">
+<summary><span class="b b-pass">PASS</span><span class="id">KRNL-003</span><span class="t">Core dumps of setuid programs</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Core dumps of setuid/setgid programs are disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> coreadm
+</div><pre>     global core file pattern: 
+     global core file content: default
+       init core file pattern: core
+       init core file content: default
+            global core dumps: disabled
+       per-process core dumps: enabled
+      global setid core dumps: disabled
+ per-process setid core dumps: disabled
+     global core dump logging: disabled
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="KRNL-005">
+<summary><span class="b b-pass">PASS</span><span class="id">KRNL-005</span><span class="t">Crash dump directory permissions</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">The crash dump directory /var/crash is accessible to root only.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> dumpadm
+</div><pre>      Dump content: kernel pages
+       Dump device: /dev/dsk/c0d0s1 (swap)
+Savecore directory: /var/crash
+  Savecore enabled: yes
+   Save compressed: on
+</pre><div class="rc">exit status 0</div></div>
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -ldL /var/crash
+</div><pre>drwx------   2 root     root         512 Dec  1 16:39 /var/crash
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="KRNL-006" open>
+<summary><span class="b b-low">LOW</span><span class="id">KRNL-006</span><span class="t">Default user privileges (hard links, process visibility)</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">PRIV_DEFAULT is '' (empty means the full basic set). Every user may create hard links to files they do not own (file_link_any), a building block of many local privilege-escalation attacks on programs that write into shared directories, and may see the processes and command lines of all other users (proc_info).
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep "^(PRIV_DEFAULT|PRIV_LIMIT)=" /etc/security/policy.conf
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 1</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Oracle's security guidelines suggest removing these from the default set. Test with your applications first; a few (for example some backup and build tools) rely on hard links. Edit /etc/security/policy.conf (applies to new logins):</span>
+<code class="l">PRIV_DEFAULT=basic,!file_link_any,!proc_info</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="KRNL-007">
+<summary><span class="b b-pass">PASS</span><span class="id">KRNL-007</span><span class="t">Runtime linker configuration</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">The runtime linker uses its built-in default paths (no /var/ld/ld.config).
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /var/ld/ld.config /var/ld/64/ld.config 2&gt;/dev/null; crle 2&gt;&amp;1 | egrep "Path|Trusted|Environment"; crle -64 2&gt;&amp;1 | egrep "Path|Trusted|Environment"
+</div><pre>  Default Library Path (ELF):	/lib:/usr/lib  (system default)
+  Trusted Directories (ELF):	/lib/secure:/usr/lib/secure  (system default)
+  Default Library Path (ELF):	/lib/64:/usr/lib/64  (system default)
+  Trusted Directories (ELF):	/lib/secure/64:/usr/lib/secure/64  (system default)
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+</section>
+<section class="cat"><h2>Accounts and authentication</h2>
+<details class="f" data-s="pass" id="AUTH-001">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-001</span><span class="t">Accounts with an empty password</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No account has an empty password.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> logins -p
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-002">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-002</span><span class="t">Accounts with UID 0 other than root</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">root is the only account with UID 0.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk -F: '$3 == 0 { print $1 }' /etc/passwd
+</div><pre>root
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-003">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-003</span><span class="t">Duplicate UIDs, user names and group names</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No duplicate UIDs, user names or group names.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> logins -d
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+<div class="ev"><div class="cl"><span class="pr">#</span> cut -d: -f1 /etc/passwd | sort | uniq -d; cut -d: -f1 /etc/group | sort | uniq -d
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-004">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-004</span><span class="t">Password and group file consistency</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">pwck and grpck found no inconsistencies.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> pwck
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+<div class="ev"><div class="cl"><span class="pr">#</span> grpck
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="high" id="AUTH-005" open>
+<summary><span class="b b-high">HIGH</span><span class="id">AUTH-005</span><span class="t">Default password hashing algorithm</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">New passwords use the legacy UNIX DES crypt (CRYPT_DEFAULT=__unix__). It only uses the first 8 characters of a password and is trivially cracked.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep "^CRYPT_(DEFAULT|ALGORITHMS_ALLOW|ALGORITHMS_DEPRECATE)=" /etc/security/policy.conf
+</div><pre>CRYPT_ALGORITHMS_ALLOW=1,2a,md5,5,6
+CRYPT_DEFAULT=__unix__
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Edit /etc/security/policy.conf and set:</span>
+<code class="l">CRYPT_DEFAULT=6</code>
+<code class="l">CRYPT_ALGORITHMS_DEPRECATE=__unix__</code>
+<span>(On Solaris 10 the SHA-2 types 5 and 6 need the 8/07 update or later - check that they are listed in /etc/security/crypt.conf; otherwise use 2a.)</span>
+<span>Existing passwords keep their old hash until they are next changed. To force a change at next login:</span>
+<code class="c">passwd -f &lt;account&gt;</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="medium" id="AUTH-006" open>
+<summary><span class="b b-medium">MEDIUM</span><span class="id">AUTH-006</span><span class="t">Existing passwords stored with a weak hash</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">1 account(s) still have a password stored with DES or MD5 crypt (names listed in the output; the hashes themselves are not shown). If the shadow file is ever exposed these passwords can be recovered quickly.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk -F: 'length($2)==13 &amp;&amp; $2 !~ /^[*N!]/ { print $1 ": legacy DES crypt" } $2 ~ /^\$(1|md5)[$,]/ { print $1 ": MD5 crypt" }' /etc/shadow
+</div><pre>root: legacy DES crypt
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>After setting a strong CRYPT_DEFAULT (see AUTH-005), have each listed account change its password so it is re-hashed:</span>
+<code class="c">passwd -f &lt;account&gt;</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="medium" id="AUTH-022" open>
+<summary><span class="b b-medium">MEDIUM</span><span class="id">AUTH-022</span><span class="t">Weak password hash algorithms still allowed</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">CRYPT_ALGORITHMS_ALLOW still permits weak algorithms: 1, md5 (1 = BSD MD5, md5 = Sun MD5, __unix__ = DES). When an account whose current hash uses an allowed algorithm changes its password, the same weak algorithm is used again instead of CRYPT_DEFAULT, so weak hashes never age out.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep "^CRYPT_(DEFAULT|ALGORITHMS_ALLOW|ALGORITHMS_DEPRECATE)=" /etc/security/policy.conf
+</div><pre>CRYPT_ALGORITHMS_ALLOW=1,2a,md5,5,6
+CRYPT_DEFAULT=__unix__
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Edit /etc/security/policy.conf so only strong algorithms may be used (add 2a if Blowfish hashes are in use):</span>
+<code class="l">CRYPT_ALGORITHMS_ALLOW=5,6</code>
+<code class="l">CRYPT_DEFAULT=6</code>
+<span>Accounts with an old hash keep working; they are re-hashed with CRYPT_DEFAULT at their next password change.</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="medium" id="AUTH-007" open>
+<summary><span class="b b-medium">MEDIUM</span><span class="id">AUTH-007</span><span class="t">Minimum password length</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Minimum password length is 6 characters, which is too short to resist guessing.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep "^(PASSLENGTH|MAXWEEKS|MINWEEKS|WARNWEEKS|HISTORY|NAMECHECK|MINALPHA|MINDIGIT|MINSPECIAL|MINUPPER|MINLOWER|MINNONALPHA|MINDIFF|MAXREPEATS|DICTIONLIST|DICTIONDBDIR)=" /etc/default/passwd
+</div><pre>MAXWEEKS=
+MINWEEKS=
+PASSLENGTH=6
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Edit /etc/default/passwd and set (applies to the next password change of each user):</span>
+<code class="l">PASSLENGTH=14</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="AUTH-008" open>
+<summary><span class="b b-low">LOW</span><span class="id">AUTH-008</span><span class="t">Password complexity and history</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">HISTORY is not set: users can immediately reuse old passwords.
+No character-class rule (MINDIGIT, MINUPPER, MINSPECIAL, MINNONALPHA) and no dictionary check (DICTIONLIST) is configured.
+
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep "^(PASSLENGTH|MAXWEEKS|MINWEEKS|WARNWEEKS|HISTORY|NAMECHECK|MINALPHA|MINDIGIT|MINSPECIAL|MINUPPER|MINLOWER|MINNONALPHA|MINDIFF|MAXREPEATS|DICTIONLIST|DICTIONDBDIR)=" /etc/default/passwd
+</div><pre>MAXWEEKS=
+MINWEEKS=
+PASSLENGTH=6
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Edit /etc/default/passwd. A typical baseline (adjust to your policy):</span>
+<code class="l">HISTORY=10</code>
+<code class="l">NAMECHECK=YES</code>
+<code class="l">MINDIFF=3</code>
+<code class="l">MINUPPER=1</code>
+<code class="l">MINLOWER=1</code>
+<code class="l">MINNONALPHA=1</code>
+<code class="l">MAXREPEATS=3</code>
+<code class="l">DICTIONLIST=/usr/share/lib/dict/words</code>
+<code class="l">DICTIONDBDIR=/var/passwd</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="AUTH-009" open>
+<summary><span class="b b-low">LOW</span><span class="id">AUTH-009</span><span class="t">Default password aging</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">MAXWEEKS is not set, so passwords of new accounts never expire. (Current NIST guidance accepts non-expiring passwords only where compromised passwords are detected and changed; many compliance baselines still require aging.)
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep "^(PASSLENGTH|MAXWEEKS|MINWEEKS|WARNWEEKS|HISTORY|NAMECHECK|MINALPHA|MINDIGIT|MINSPECIAL|MINUPPER|MINLOWER|MINNONALPHA|MINDIFF|MAXREPEATS|DICTIONLIST|DICTIONDBDIR)=" /etc/default/passwd
+</div><pre>MAXWEEKS=
+MINWEEKS=
+PASSLENGTH=6
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>If your policy requires aging, edit /etc/default/passwd:</span>
+<code class="l">MAXWEEKS=13</code>
+<code class="l">MINWEEKS=1</code>
+<code class="l">WARNWEEKS=2</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="AUTH-010" open>
+<summary><span class="b b-low">LOW</span><span class="id">AUTH-010</span><span class="t">Accounts with a password that never expires</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">1 account(s) with a usable password have no maximum password age: root. Service accounts are often intentionally exempt; interactive accounts normally are not.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> passwd -sa | nawk '$2 == "PS" &amp;&amp; NF &lt; 5 { print $1 }'
+</div><pre>root
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Apply aging to the interactive accounts (maximum 91 days, minimum 7, warn 14 days before):</span>
+<code class="c">passwd -x 91 -n 7 -w 14 &lt;account&gt;</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-011">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-011</span><span class="t">System accounts are locked</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">All system accounts other than root are locked or no-login.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> for u in $(nawk -F: '$3 &lt; 100 &amp;&amp; $1 != "root" { print $1 }' /etc/passwd); do passwd -s "$u"; done 2&gt;&amp;1 | nawk '$2 == "PS" || $2 == "NP"'
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="medium" id="AUTH-012" open>
+<summary><span class="b b-medium">MEDIUM</span><span class="id">AUTH-012</span><span class="t">Account lockout after failed logins</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">LOCK_AFTER_RETRIES is not YES, so password guessing against local accounts is never stopped by a lockout.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep "^LOCK_AFTER_RETRIES=" /etc/security/policy.conf; egrep "^RETRIES=" /etc/default/login
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 1</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Edit /etc/security/policy.conf:</span>
+<code class="l">LOCK_AFTER_RETRIES=YES</code>
+<span>and /etc/default/login:</span>
+<code class="l">RETRIES=5</code>
+<span>Exempt root and service accounts so they cannot be locked out deliberately:</span>
+<code class="c">usermod -K lock_after_retries=no &lt;account&gt;</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-013">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-013</span><span class="t">Direct root login restricted to the console</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">CONSOLE=/dev/console: root can only log in directly on the console (SSH is controlled separately, see the SSH section).
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> grep "CONSOLE=" /etc/default/login
+</div><pre>CONSOLE=/dev/console
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="AUTH-014" open>
+<summary><span class="b b-low">LOW</span><span class="id">AUTH-014</span><span class="t">Login defaults (/etc/default/login)</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">SYSLOG_FAILED_LOGINS is not set (default 5): failed logins are only logged after that many attempts, so slow guessing goes unrecorded.
+UMASK is '' (empty means 022 from the system default): consider 027 so new files are not world-readable.
+SLEEPTIME is not set: the delay after a failed login should be at least 4 seconds to slow down password guessing (add SLEEPTIME=4).
+
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep "^(PASSREQ|SYSLOG_FAILED_LOGINS|SYSLOG|SLEEPTIME|UMASK|TIMEOUT)=" /etc/default/login
+</div><pre>PASSREQ=YES
+SYSLOG=YES
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Edit /etc/default/login:</span>
+<code class="l">PASSREQ=YES</code>
+<code class="l">SYSLOG_FAILED_LOGINS=0</code>
+<code class="l">UMASK=027</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-016">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-016</span><span class="t">Trust files (.rhosts, .netrc, hosts.equiv)</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No .rhosts, .shosts, .netrc or hosts.equiv files on local home directories.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> local_homes | while read d; do for f in .rhosts .shosts .netrc; do [ ! -f "$d/$f" ] || ls -l "$d/$f"; done; done; for f in /etc/hosts.equiv /etc/shosts.equiv /etc/ssh/shosts.equiv; do [ ! -f "$f" ] || ls -l "$f"; done
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-017">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-017</span><span class="t">Home directory permissions</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No local home directory of root or a regular account is group- or world-writable.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> local_homes 100 | while read d; do ls -ld "$d"; done | nawk '$1 ~ /^d....w/ || $1 ~ /^d.......w/'
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-018">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-018</span><span class="t">sudo rules without password</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No NOPASSWD sudo rules found (or sudo is not configured).
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> for f in /etc/sudoers /etc/sudoers.d/* /usr/local/etc/sudoers /opt/csw/etc/sudoers /opt/sfw/etc/sudoers; do [ ! -f "$f" ] || grep NOPASSWD "$f" /dev/null | grep -v ":[[:space:]]*#"; done
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="AUTH-019" open>
+<summary><span class="b b-low">LOW</span><span class="id">AUTH-019</span><span class="t">cron and at restricted to authorised users</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">/etc/cron.d/cron.allow does not exist. Every user who is not named in cron.deny can schedule jobs.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /etc/cron.d/cron.allow /etc/cron.d/at.allow /etc/cron.d/cron.deny /etc/cron.d/at.deny
+</div><pre>/etc/cron.d/cron.allow: No such file or directory
+/etc/cron.d/at.allow: No such file or directory
+-rw-r--r--   1 root     sys           40 Jan 11  2013 /etc/cron.d/at.deny
+-rw-r--r--   1 root     sys           40 Jan 11  2013 /etc/cron.d/cron.deny
+</pre><div class="rc">exit status 2</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Create allow lists containing only the accounts that need scheduling (check existing crontabs first with 'ls /var/spool/cron/crontabs'):</span>
+<code class="c">echo root &gt; /etc/cron.d/cron.allow</code>
+<code class="c">echo root &gt; /etc/cron.d/at.allow</code>
+<code class="c">chown root:root /etc/cron.d/cron.allow /etc/cron.d/at.allow</code>
+<code class="c">chmod 400 /etc/cron.d/cron.allow /etc/cron.d/at.allow</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="AUTH-020" open>
+<summary><span class="b b-low">LOW</span><span class="id">AUTH-020</span><span class="t">Idle shell session timeout</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No shell idle timeout (TMOUT) is set in /etc/profile. Unattended root or administrator sessions stay open indefinitely.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep "TMOUT|autologout" /etc/profile /etc/.login | grep -v ":[[:space:]]*#"
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 1</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Add to /etc/profile (15 minutes):</span>
+<code class="l">TMOUT=900; readonly TMOUT; export TMOUT</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="AUTH-021" open>
+<summary><span class="b b-low">LOW</span><span class="id">AUTH-021</span><span class="t">Login warning banner</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">/etc/issue is missing or empty. A banner stating that access is for authorised users only is required by most policies and supports legal action against misuse.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /etc/issue /etc/motd
+</div><pre>/etc/issue: No such file or directory
+-rw-r--r--   1 root     sys           57 Jan 11  2013 /etc/motd
+</pre><div class="rc">exit status 2</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Create the banner text in /etc/issue (and reference it from sshd_config with 'Banner /etc/issue'):</span>
+<code class="c">vi /etc/issue</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-023">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-023</span><span class="t">Accounts in the root group (GID 0)</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No account other than root is in GID 0.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk -F: '$4 == 0 &amp;&amp; $1 != "root" { print "primary group 0: " $1 }' /etc/passwd; nawk -F: '$3 == 0 &amp;&amp; $4 != "" &amp;&amp; $4 != "root" { print "members of group " $1 ": " $4 }' /etc/group
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-024">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-024</span><span class="t">Default PATH for logins and su</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">PATH and SUPATH defaults contain absolute directories only (or are not overridden).
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep "^(PATH|SUPATH)=" /etc/default/login /etc/default/su
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 1</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-025">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-025</span><span class="t">Writable dot files in home directories</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No dot file in a local home directory of root or a regular account is writable by group or others.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> local_homes 100 | while read d; do ls -ld "$d"/.[a-zA-Z]* 2&gt;/dev/null; done | nawk '$1 !~ /^l/ &amp;&amp; (substr($1,6,1) == "w" || substr($1,9,1) == "w")'
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-026">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-026</span><span class="t">Programs run from root's crontab are protected</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Every program started directly from root's crontab is owned by root and not writable by others.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk '$1 !~ /^#/ &amp;&amp; NF &gt; 5 { print $6 }' /var/spool/cron/crontabs/root | grep "^/" | sort -u | while read f; do ls -lLd "$f"; done 2&gt;&amp;1 | nawk '$1 ~ /^[-d]/ &amp;&amp; ($3 != "root" || substr($1,6,1) == "w" || substr($1,9,1) == "w")'
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="AUTH-027" open>
+<summary><span class="b b-low">LOW</span><span class="id">AUTH-027</span><span class="t">PAM: host-trust and always-succeed modules</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">pam_rhosts_auth is active for the services shown. It lets rlogin/rsh users in without a password based on .rhosts and hosts.equiv. It only matters while r-services are enabled, but leaves the door open if they are ever switched on.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep "pam_rhosts_auth|pam_allow" /etc/pam.conf /etc/pam.d/* 2&gt;/dev/null | grep -v ":[[:space:]]*#"
+</div><pre>/etc/pam.conf:rlogin	auth sufficient		pam_rhosts_auth.so.1
+/etc/pam.conf:rsh	auth sufficient		pam_rhosts_auth.so.1
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Comment out the pam_rhosts_auth lines for rlogin and rsh in /etc/pam.conf (or /etc/pam.d/rlogin and /etc/pam.d/rsh):</span>
+<code class="l">#rlogin  auth sufficient  pam_rhosts_auth.so.1</code>
+<code class="l">#rsh     auth sufficient  pam_rhosts_auth.so.1</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-028">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-028</span><span class="t">Name services: NIS not used for accounts</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">passwd, group and netgroup are not resolved through NIS.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep "^(passwd|group|netgroup|hosts|ipnodes)[:[:space:]]" /etc/nsswitch.conf
+</div><pre>passwd:     files
+group:      files
+hosts:      files
+ipnodes:    files
+netgroup:   files
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="AUTH-030" open>
+<summary><span class="b b-low">LOW</span><span class="id">AUTH-030</span><span class="t">Secure RPC: default 'nobody' keys disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">ENABLE_NOBODY_KEYS is not set to NO, so keyserv hands out the well-known default key of user 'nobody' for Secure RPC, which weakens AUTH_DES authentication (NFS with sec=dh, NIS+).
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> grep ENABLE_NOBODY_KEYS /etc/default/keyserv
+</div><pre># ENABLE_NOBODY_KEYS affects whether default keys for nobody are used, see
+#ENABLE_NOBODY_KEYS=YES
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Edit /etc/default/keyserv:</span>
+<code class="l">ENABLE_NOBODY_KEYS=NO</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="AUTH-031" open>
+<summary><span class="b b-low">LOW</span><span class="id">AUTH-031</span><span class="t">Default umask for login shells</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">A system-wide shell start-up file sets a permissive umask (see output): new files are readable, or even writable, by other users.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep -i "^[[:space:]]*umask[[:space:]]" /etc/profile /etc/.login 2&gt;/dev/null
+</div><pre>/etc/profile:umask 022
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Change the value in the listed file (CIS recommends 027, the DISA STIG 077):</span>
+<code class="l">umask 027</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="AUTH-032" open>
+<summary><span class="b b-low">LOW</span><span class="id">AUTH-032</span><span class="t">Inactive accounts are locked automatically</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No inactivity limit is set for new accounts (definact is not set). Accounts of people who have left or changed role stay usable indefinitely, which is a common way in for intruders.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> grep definact /usr/sadm/defadduser
+</div><pre>grep: can't open "/usr/sadm/defadduser"
+</pre><div class="rc">exit status 2</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Set the default for new accounts (35 days is the usual baseline) and apply it to existing interactive accounts:</span>
+<code class="c">useradd -D -f 35</code>
+<code class="c">usermod -f 35 &lt;account&gt;</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-033">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-033</span><span class="t">Home directories are owned by their users</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Every local home directory of a regular account is owned by that account.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> local_homes 100 | while read d; do ls -ldL "$d"; done
+</div><pre>drwxr-xr-x  24 root     root         512 Dec  1 17:16 /
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-034">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-034</span><span class="t">Mail forwarding files (.forward)</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No .forward files in local home directories.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> local_homes | while read d; do [ ! -f "$d/.forward" ] || ls -l "$d/.forward"; done
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-035">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-035</span><span class="t">Legacy '+' entries in account files</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No '+' entries in /etc/passwd, /etc/shadow or /etc/group.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> grep "^+" /etc/passwd /etc/shadow /etc/group 2&gt;/dev/null | cut -d: -f1,2
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-036">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-036</span><span class="t">Wildcard trust ('+') in hosts.equiv and .rhosts</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No '+' wildcard in hosts.equiv, .rhosts or .shosts files.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> { for f in /etc/hosts.equiv /etc/shosts.equiv; do echo "$f"; done; local_homes | while read d; do echo "$d/.rhosts"; echo "$d/.shosts"; done; } | while read f; do [ ! -f "$f" ] || grep -l "^[[:space:]]*+" "$f"; done
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-037">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-037</span><span class="t">Group IDs are consistent</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Every primary GID exists in /etc/group and no GID is used twice.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk -F: 'NR == FNR { g[$3] = 1; next } !($4 in g) { print $1 ": primary GID " $4 " is not defined in /etc/group" }' /etc/group /etc/passwd; cut -d: -f3 /etc/group | sort | uniq -d | sed "s/^/duplicate GID /"
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-038">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-038</span><span class="t">Copies of the shadow file</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No copy of the shadow file under /etc is readable by group or others.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /etc/*shadow* /etc/security/*shadow* 2&gt;/dev/null
+</div><pre>-r--------   1 root     sys          371 Dec  1 16:36 /etc/shadow
+</pre><div class="rc">exit status 2</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="AUTH-039" open>
+<summary><span class="b b-low">LOW</span><span class="id">AUTH-039</span><span class="t">root home directory</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">root's home directory is /. Root's shell history, SSH keys and dot files then live in the top-level directory, which is world-readable, and any tool that writes to the home directory litters the root filesystem.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk -F: '$1 == "root" { print $6 }' /etc/passwd
+</div><pre>/
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Give root a private home directory (move the dot files across first):</span>
+<code class="c">mkdir -m 700 /root</code>
+<code class="c">usermod -d /root root</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-040">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-040</span><span class="t">Accounts with administrative rights (RBAC)</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No account other than root holds broad RBAC rights in /etc/user_attr.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> grep -v "^#" /etc/user_attr | grep -v "^root:" | egrep "Primary Administrator|System Administrator|profiles=All|roles=[^;]*root|solaris\.\*|defaultpriv=[^;]*all|limitpriv"
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 1</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="AUTH-041" open>
+<summary><span class="b b-low">LOW</span><span class="id">AUTH-041</span><span class="t">System accounts are denied FTP access</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">System accounts missing from /etc/ftpd/ftpusers and therefore allowed to use FTP if the service is enabled: postgres, svctag. FTP sends the password in clear text.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk -F: '$3 &lt; 100 { print $1 }' /etc/passwd | while read u; do grep "^$u\$" /etc/ftpd/ftpusers &gt;/dev/null || echo "$u"; done
+</div><pre>postgres
+svctag
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Add each account name on its own line to /etc/ftpd/ftpusers.</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-042">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-042</span><span class="t">Graphical automatic login</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Graphical automatic login is not configured.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep -i "^[[:space:]]*(AutomaticLoginEnable|TimedLoginEnable)" /etc/gdm/custom.conf 2&gt;/dev/null; grep -v "^[[:space:]]*#" /etc/pam.d/gdm-autologin 2&gt;/dev/null | grep .
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 1</div></div>
+</div>
+</details>
+</section>
+<section class="cat"><h2>File permissions</h2>
+<details class="f" data-s="pass" id="FILE-001">
+<summary><span class="b b-pass">PASS</span><span class="id">FILE-001</span><span class="t">Permissions of critical system files</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Critical system files are owned by root and not writable by group or others; /etc/shadow is readable by root only.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -lLd /etc/passwd /etc/shadow /etc/group /etc/system /etc/vfstab /etc/default /etc/security /etc/security/policy.conf /etc/user_attr /etc/inet/inetd.conf /etc/inet/hosts /etc/ssh/sshd_config /etc/syslog.conf /etc/cron.d /var/spool/cron/crontabs 2&gt;/dev/null
+</div><pre>drwxr-xr-x   2 root     sys          512 Dec  1 17:16 /etc/cron.d
+drwxr-xr-x   2 root     sys          512 Dec  1 16:35 /etc/default
+-rw-r--r--   1 root     sys          302 Jan 11  2013 /etc/group
+-r--r--r--   1 root     root          95 Dec  1 16:39 /etc/inet/hosts
+-r--r--r--   1 root     sys         1100 Dec  1 16:32 /etc/inet/inetd.conf
+-rw-r--r--   1 root     sys          710 Jan 11  2013 /etc/passwd
+drwxr-xr-x   7 root     sys         1024 Dec  1 17:16 /etc/security
+-rw-r--r--   1 root     sys         3706 Jan 11  2013 /etc/security/policy.conf
+-r--------   1 root     sys          371 Dec  1 16:36 /etc/shadow
+-rw-r--r--   1 root     sys         4998 Dec  1 16:38 /etc/ssh/sshd_config
+-rw-r--r--   1 root     sys         1001 Jan 11  2013 /etc/syslog.conf
+-rw-r--r--   1 root     root        1910 Dec  1 17:14 /etc/system
+-rw-r--r--   1 root     sys          481 Jun 23  2010 /etc/user_attr
+-rw-r--r--   1 root     sys          457 Dec  1 16:36 /etc/vfstab
+drwxr-xr-x   2 root     sys          512 Dec  1 16:34 /var/spool/cron/crontabs
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="FILE-002">
+<summary><span class="b b-pass">PASS</span><span class="id">FILE-002</span><span class="t">World-writable files in system directories</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No world-writable files or directories in /etc, /sbin, /usr/sbin, /usr/bin, /usr/lib/security or /kernel.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> find /etc /sbin /usr/sbin /usr/bin /usr/lib/security /kernel -xdev \( -type f -o -type d \) -perm -0002 ! -perm -1000 -print 2&gt;/dev/null
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="FILE-005">
+<summary><span class="b b-pass">PASS</span><span class="id">FILE-005</span><span class="t">Boot scripts and service methods are protected</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">All rc scripts and SMF service methods are owned by root and not writable by group or others.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> find /etc/init.d /etc/rc0.d /etc/rc1.d /etc/rc2.d /etc/rc3.d /etc/rcS.d /lib/svc/method /lib/svc/bin -xdev \( -type f -o -type d \) \( -perm -0002 -o -perm -0020 -o ! -user root \) -exec ls -ld {} \; 2&gt;/dev/null
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="FILE-003">
+<summary><span class="b b-pass">PASS</span><span class="id">FILE-003</span><span class="t">Sticky bit on shared temporary directories</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">/tmp and /var/tmp have the sticky bit set.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -ld /tmp /var/tmp
+</div><pre>drwxrwxrwt   6 root     sys          397 Dec  1 17:28 /tmp
+drwxrwxrwt   3 root     sys          512 Dec  1 17:16 /var/tmp
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="FILE-004">
+<summary><span class="b b-pass">PASS</span><span class="id">FILE-004</span><span class="t">Permissions of crontab and at job files</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No crontab or at job file is writable by group or others.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /var/spool/cron/crontabs /var/spool/cron/atjobs
+</div><pre>/var/spool/cron/atjobs:
+total 0
+
+/var/spool/cron/crontabs:
+total 10
+-rw-------   1 root     sys          190 Jan 11  2013 adm
+-r--------   1 root     root         452 Jan 11  2013 lp
+-rw-------   1 root     sys          482 Dec  1 16:35 root
+-rw-------   1 root     sys          308 Jan 11  2013 sys
+-r--------   1 root     sys          404 Dec  1 16:33 uucp
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="info" id="FILE-100">
+<summary><span class="b b-info">INFO</span><span class="id">FILE-100</span><span class="t">Full local filesystem scan</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">One pass over all local filesystems (remote and pseudo filesystems are pruned) at the lowest CPU priority. The matched entries are analysed by the next three checks; the temporary listing is deleted when the script exits.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nice -n 19 find / \( ! -local -o -fstype autofs -o -fstype proc -o -fstype ctfs -o -fstype objfs -o -fstype mntfs -o -fstype devfs -o -fstype dev -o -fstype fd -o -fstype sharefs \) -prune -o ! -type l \( -perm -4000 -o -perm -2000 -o -perm -0002 -o -nouser -o -nogroup \) -ls &gt; /var/tmp/sa/out/.solaudit.17969.20261201-172831/fsscan 2&gt;/dev/null; wc -l &lt; /var/tmp/sa/out/.solaudit.17969.20261201-172831/fsscan
+</div><pre>     118
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="info" id="FILE-101">
+<summary><span class="b b-info">INFO</span><span class="id">FILE-101</span><span class="t">Setuid / setgid programs</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">99 setuid/setgid file(s) found, none in user-writable locations. Compare the list with a known-good baseline; on Solaris 11 'pkg verify' reports files whose mode differs from the package manifest.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk '$3 ~ /^-/ &amp;&amp; (substr($3,4,1) ~ /[sS]/ || substr($3,7,1) ~ /[sS]/)' /var/tmp/sa/out/.solaudit.17969.20261201-172831/fsscan
+</div><pre> 1653   24 -r-sr-xr-x   1 root     sys         23968 Jan 23  2005 /usr/bin/amd64/newtask
+ 1660   16 -r-sr-xr-x   2 root     bin         15592 Aug 17  2009 /usr/bin/amd64/uptime
+ 1660   16 -r-sr-xr-x   2 root     bin         15592 Aug 17  2009 /usr/bin/amd64/w
+ 1746   15 -r-sr-xr-x   1 root     sys         14372 Jan 23  2005 /usr/bin/i86/newtask
+ 1753   14 -r-sr-xr-x   2 root     bin         14208 Aug 17  2009 /usr/bin/i86/uptime
+ 1753   14 -r-sr-xr-x   2 root     bin         14208 Aug 17  2009 /usr/bin/i86/w
+ 1663   36 -rwsr-xr-x   1 root     sys         36600 Feb 28  2012 /usr/bin/at
+ 1664   15 -rwsr-xr-x   1 root     sys         14660 Feb 28  2012 /usr/bin/atq
+ 1665   15 -rwsr-xr-x   1 root     sys         14628 Feb 28  2012 /usr/bin/atrm
+ 1692   20 -r-sr-xr-x   1 root     bin         19868 Feb 28  2012 /usr/bin/crontab
+ 1716   15 -r-sr-xr-x   1 root     bin         14468 Jan 23  2005 /usr/bin/eject
+ 1721   27 -r-sr-xr-x   1 root     bin         27144 Jan 20  2012 /usr/bin/fdformat
+ 1777   58 -r-x--s--x   1 root     mail        58872 Aug  6  2010 /usr/bin/mail
+ 1778  120 -r-x--s--x   1 root     mail       109176 Oct  1  2012 /usr/bin/mailx
+ 1790   11 -rwsr-xr-x   1 root     sys         10324 Jan 23  2005 /usr/bin/newgrp
+ 1794   27 -r-sr-sr-x   1 root     sys         26764 Jun 13  2012 /usr/bin/passwd
+ 1798   14 -r-sr-xr-x   1 root     bin         14300 Jan 23  2005 /usr/bin/pfexec
+ 1827   25 -r-sr-xr-x   1 root     sys         25124 Sep 22  2010 /usr/bin/su
+ 1835   51 -r-s--x--x   1 uucp     bin         51408 Jan  5  2007 /usr/bin/tip
+ 1848   14 -r-xr-sr-x   1 root     tty         14208 Jan 23  2005 /usr/bin/write
+ 4828   41 -r-sr-xr-x   1 root     bin         41104 Oct  5  2012 /usr/bin/rcp
+ 4830   67 -r-sr-xr-x   1 root     bin         67836 Oct  5  2012 /usr/bin/rdist
+ 4831   32 -r-sr-xr-x   1 root     bin         31828 Oct  5  2012 /usr/bin/rlogin
+ 4832   27 -r-sr-xr-x   1 root     bin         27200 Oct  5  2012 /usr/bin/rsh
+ 5392   10 -r-s--x--x   1 root     lp          10060 Jul  4  2011 /usr/bin/lpset
+45570   43 -r-sr-xr-x   1 root     sys         43872 Aug  6  2010 /usr/bin/chkey
+46157   48 -r-sr-xr-x   1 root     bin         48252 Feb  1  2012 /usr/bin/rmformat
+46159   14 -r-sr-xr-x   1 root     bin         14280 Jan 23  2005 /usr/bin/volrmmount
+46219  200 -r-sr-xr-x   1 root     bin        195212 Aug 13  2012 /usr/bin/pppd
+92612   64 -r-s--x--x   1 root     uucp        65220 Jan 14  2013 /usr/bin/ct
+92613   75 -r-s--x--x   1 uucp     uucp        76400 Jan 14  2013 /usr/bin/cu
+92614   64 -r-s--x--x   1 uucp     uucp        65012 Jan 14  2013 /usr/bin/uucp
+92615   24 -r-s--x--x   1 uucp     uucp        24488 Jan 14  2013 /usr/bin/uuglist
+92617   22 -r-s--x--x   1 uucp     uucp        21660 Jan 14  2013 /usr/bin/uuname
+92619   59 -r-s--x--x   1 uucp     uucp        60116 Jan 14  2013 /usr/bin/uustat
+92621   64 -r-s--x--x   1 uucp     uucp        65104 Jan 14  2013 /usr/bin/uux
+92655  136 -rwsr-xr-x   1 svctag   daemon     126000 Mar  4  2010 /usr/bin/stclient
+93180  176 -rwsr-xr-x   1 root     other      165260 Sep 18  2012 /usr/bin/tsoljdslabel
+183192   55 -rwsr-xr-x   1 root     bin         55660 Apr 25  2012 /usr/bin/cdrw
+183986    6 -r-sr-xr-x   1 root     bin          5844 Aug  6  2010 /usr/bin/mailq
+ 1978   15 -r-sr-xr-x   1 root     bin         14576 Feb 21  2012 /usr/lib/fs/ufs/quota
+ 1983   79 -r-sr-xr-x   1 root     bin         80780 Jan 14  2013 /usr/lib/fs/ufs/ufsdump
+ 1984   85 -r-sr-xr-x   1 root     bin         86716 Feb 12  2009 /usr/lib/fs/ufs/ufsrestore
+ 2139    6 -r-s--x--x   1 root     bin          5776 Jan  8  2007 /usr/lib/pt_chmod
+ 2162   10 -r-sr-xr-x   1 root     bin          9980 Aug 17  2009 /usr/lib/utmp_update
+33278   54 -r-s--x--x   1 root     bin         54724 Jan 14  2013 /usr/lib/print/lpd-port
+33212   19 -r-s--x--x   1 root     bin         19144 Jan 14  2013 /usr/lib/lp/bin/netpr
+36592    7 -r-sr-xr-x   1 root     sys          6620 Nov  8  2012 /usr/lib/webconsole/pamverifier
+75919   78 -r-s--x--x   1 root     sys         79168 Apr 17  2012 /usr/lib/cacao/lib/tools/x64/cacaocsc
+75868   52 -r-s--x--x   1 root     sys         52260 Apr 17  2012 /usr/lib/cacao/lib/tools/cacaocsc
+45896   11 -rws--x--x   1 root     other       10684 Dec 16  2004 /usr/lib/gnome-suspend
+187582    7 -r-s--x--x   1 uucp     uucp         6168 Jan 14  2013 /usr/lib/uucp/remote.unknown
+187584  160 -r-s--x--x   1 uucp     uucp       148024 Jan 14  2013 /usr/lib/uucp/uucico
+187591   34 -r-s--x--x   1 uucp     uucp        33816 Jan 14  2013 /usr/lib/uucp/uusched
+187592   78 -r-s--x--x   1 uucp     uucp        79304 Jan 14  2013 /usr/lib/uucp/uuxqt
+240022    6 -rwsr-xr-x   1 root     adm          5912 Sep 12  2012 /usr/lib/acct/accton
+291508  160 -r-sr-xr-x   1 root     bin        147516 Oct 10  2012 /usr/lib/ssh/ssh-keysign
+183999  864 -r-xr-sr-x   1 root     smmsp      869904 Jan 14  2013 /usr/lib/sendmail
+45793   36 -rwsr-xr-x   1 root     sys         36620 Feb 28  2012 /usr/xpg4/bin/at
+45800   20 -r-sr-xr-x   1 root     bin         19884 Feb 28  2012 /usr/xpg4/bin/crontab
+ 4464 1584 -rwxr-sr-x   1 root     root      1612100 Nov 14  2012 /usr/openwin/bin/Xprt
+ 4465 1384 -rwsr-xr-x   1 root     bin       1408824 Nov 14  2012 /usr/openwin/bin/Xsun
+ 4475  312 -rwxr-sr-x   1 root     root       305652 Nov 14  2012 /usr/openwin/bin/lbxproxy
+ 4499   72 -rwsr-xr-x   1 root     bin         73196 Jun  9  2010 /usr/openwin/bin/xlock
+ 4924   38 -r-sr-xr-x   1 root     bin         38000 Jul 20  2012 /usr/openwin/bin/sys-suspend
+23159  328 -rwsr-xr-x   1 root     bin        324292 Apr  6  2011 /usr/openwin/bin/xscreensaver
+ 3019   15 -r-xr-sr-x   1 root     sys         14716 Jan  8  2007 /usr/platform/i86pc/sbin/eeprom
+ 2189   40 -r-xr-sr-x   1 root     sys         40120 Jul  4  2011 /usr/sbin/amd64/prtconf
+ 2192   16 -r-xr-sr-x   1 root     sys         15496 Jul  4  2011 /usr/sbin/amd64/swap
+ 2193   24 -r-xr-sr-x   1 root     sys         24040 Sep 27  2011 /usr/sbin/amd64/sysdef
+ 2195   16 -r-sr-xr-x   1 root     bin         15576 Aug 17  2009 /usr/sbin/amd64/whodo
+ 2237   30 -r-xr-sr-x   1 root     sys         30340 Jul  4  2011 /usr/sbin/i86/prtconf
+ 2240   14 -r-xr-sr-x   1 root     sys         14124 Jul  4  2011 /usr/sbin/i86/swap
+ 2241   19 -r-xr-sr-x   1 root     sys         18616 Sep 27  2011 /usr/sbin/i86/sysdef
+ 2243   14 -r-sr-xr-x   1 root     bin         14224 Aug 17  2009 /usr/sbin/i86/whodo
+ 2183   31 -r-sr-xr-x   3 root     bin         31644 Jan 14  2013 /usr/sbin/allocate
+ 2287   24 -rwsr-xr-x   1 root     sys         24276 Jan 23  2005 /usr/sbin/sacadm
+ 2306   35 -r-sr-xr-x   1 root     bin         35728 Feb 17  2010 /usr/sbin/traceroute
+ 2317   11 -r-xr-sr-x   1 root     tty         10592 Jan 23  2005 /usr/sbin/wall
+ 2183   31 -r-sr-xr-x   3 root     bin         31644 Jan 14  2013 /usr/sbin/deallocate
+ 2183   31 -r-sr-xr-x   3 root     bin         31644 Jan 14  2013 /usr/sbin/list_devices
+ 4753   22 -r-sr-xr-x   1 root     bin         21576 Sep 14  2009 /usr/sbin/pmconfig
+ 4824   44 -r-sr-xr-x   1 root     bin         45016 May 29  2012 /usr/sbin/ping
+ 9916  416 -r-sr-xr-x   1 root     bin        410968 Jun 21  2011 /usr/sbin/smpatch
+ 4624   23 -r-sr-sr-x   1 root     sys         23124 Sep 29  2006 /usr/dt/bin/dtaction
+ 4676   33 -r-sr-xr-x   1 root     bin         33116 Jan 23  2005 /usr/dt/bin/dtappgather
+ 4712  272 -r-sr-sr-x   1 root     daemon     267768 Jan 23  2005 /usr/dt/bin/sdtcm_convert
+ 4859  592 -r-sr-xr-x   1 root     bin        590116 Sep 18  2012 /usr/dt/bin/dtfile
+ 4863 1360 -r-xr-sr-x   1 root     mail      1376928 Apr 27  2010 /usr/dt/bin/dtmail
+ 4864  416 -r-xr-sr-x   1 root     mail       409664 Jan 23  2005 /usr/dt/bin/dtmailpr
+ 4867  328 -r-sr-xr-x   1 root     bin        327012 Jan 23  2005 /usr/dt/bin/dtprintinfo
+45528  160 -r-sr-xr-x   1 root     bin        154576 Jul 20  2012 /usr/dt/bin/dtsession
+45690   32 -r-sr-xr-x   1 root     bin         32124 Feb 16  2011 /usr/dt/bin/tsoldtlabel
+45693   59 -r-sr-xr-x   1 root     bin         59672 Feb 16  2011 /usr/dt/bin/tsolxagent
+58366 2328 -r-sr-xr-x   1 root     bin       2374768 Nov 14  2012 /usr/X11/bin/amd64/Xorg
+16963 2080 -r-sr-xr-x   1 root     bin       2120548 Nov 14  2012 /usr/X11/bin/Xorg
+47034 4088 -r-xr-sr-x   1 root     root      4171900 Nov 14  2012 /usr/X11/bin/Xvnc
+180770   20 -r-sr-xr-x   1 root     bin         19884 Feb 28  2012 /usr/xpg6/bin/crontab
+200196   10 -r-sr-sr-x   1 bin      bin         10080 Jan 23  2005 /usr/vmsys/bin/chkperm
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="medium" id="FILE-102" open>
+<summary><span class="b b-medium">MEDIUM</span><span class="id">FILE-102</span><span class="t">World-writable files and directories without sticky bit</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">5 world-writable file(s) or non-sticky world-writable directories exist on local filesystems. Any user can modify or replace them.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk '($3 ~ /^-/ &amp;&amp; substr($3,9,1) == "w") || ($3 ~ /^d/ &amp;&amp; substr($3,9,1) == "w" &amp;&amp; substr($3,10,1) !~ /[tT]/)' /var/tmp/sa/out/.solaudit.17969.20261201-172831/fsscan
+</div><pre> 1291    0 -rw-rw-rw-   1 root     bin             0 Jan 11  2013 /var/adm/spellhist
+15122    1 -rw-rw-rw-   1 root     root            8 Dec 21  2001 /var/dt/dtpower/_current_scheme
+32033    1 drwxrwxrwx   2 root     sys           512 Dec  1 17:16 /var/webconsole/tmp
+200004    0 -rw--w--w-   1 bin      bin             0 Jan 21  2005 /usr/oasys/tmp/TERRLOG
+4040240921    0 -rw-rw-rw-   1 root     root            0 Dec  1 17:16 /tmp/.X11-pipe/X0
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>For files remove world write; for shared directories add the sticky bit:</span>
+<code class="c">chmod o-w &lt;file&gt;</code>
+<code class="c">chmod +t &lt;directory&gt;</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="FILE-103">
+<summary><span class="b b-pass">PASS</span><span class="id">FILE-103</span><span class="t">Files without a valid owner or group</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Every file on local filesystems has a valid owner and group.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk '$5 ~ /^[0-9]+$/ || $6 ~ /^[0-9]+$/' /var/tmp/sa/out/.solaudit.17969.20261201-172831/fsscan
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+</section>
+<section class="cat"><h2>Network</h2>
+<details class="f" data-s="pass" id="NET-001">
+<summary><span class="b b-pass">PASS</span><span class="id">NET-001</span><span class="t">IP forwarding and routing</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">IP forwarding is disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> routeadm -p | egrep "forwarding|routing"
+</div><pre>ipv4-routing persistent=enabled default=enabled current=enabled
+ipv6-routing persistent=disabled default=disabled current=disabled
+ipv4-forwarding persistent=disabled default=disabled current=disabled
+ipv6-forwarding persistent=disabled default=disabled current=disabled
+ipv4-routing-daemon persistent="" default="" 
+ipv4-routing-daemon-args persistent="" default="" 
+ipv4-routing-stop-cmd persistent="" default="" 
+ipv6-routing-daemon persistent="" default="" 
+ipv6-routing-daemon-args persistent="" default="" 
+ipv6-routing-stop-cmd persistent="" default="" 
+routing-svcs persistent="route:default ripng:default" default="route:default ripng:default" 
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="NET-101">
+<summary><span class="b b-pass">PASS</span><span class="id">NET-101</span><span class="t">Network parameter ip_forward_src_routed</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '0', as recommended. Source-routed packets let the sender dictate the path and can be used to reach networks the host would not otherwise forward to.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/ip ip_forward_src_routed
+</div><pre>0
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="NET-102">
+<summary><span class="b b-pass">PASS</span><span class="id">NET-102</span><span class="t">Network parameter ip6_forward_src_routed</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '0', as recommended. IPv6 source routing (routing header type 0) allows traffic amplification and filter bypass.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/ip ip6_forward_src_routed
+</div><pre>0
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="NET-103">
+<summary><span class="b b-pass">PASS</span><span class="id">NET-103</span><span class="t">Network parameter ip_forward_directed_broadcasts</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '0', as recommended. Forwarding directed broadcasts lets the host be used as an amplifier in smurf-style denial-of-service attacks.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/ip ip_forward_directed_broadcasts
+</div><pre>0
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="NET-104" open>
+<summary><span class="b b-low">LOW</span><span class="id">NET-104</span><span class="t">Network parameter ip_respond_to_echo_broadcast</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '1'; recommended is 0. Answering broadcast pings aids network mapping and amplification attacks.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/ip ip_respond_to_echo_broadcast
+</div><pre>1
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Applies immediately:</span>
+<code class="c">ndd -set /dev/ip ip_respond_to_echo_broadcast 0</code>
+<span>ndd settings are lost at reboot. Make it persistent by adding the same command to a boot-time script or SMF service (for example /etc/init.d/nddconfig linked into /etc/rc2.d).</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="NET-105">
+<summary><span class="b b-pass">PASS</span><span class="id">NET-105</span><span class="t">Network parameter ip_respond_to_timestamp</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '0', as recommended. ICMP timestamp replies reveal the system clock, which helps attacks on time-based protocols.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/ip ip_respond_to_timestamp
+</div><pre>0
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="NET-106">
+<summary><span class="b b-pass">PASS</span><span class="id">NET-106</span><span class="t">Network parameter ip_respond_to_timestamp_broadcast</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '0', as recommended. Answering broadcast timestamp requests aids network mapping and amplification.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/ip ip_respond_to_timestamp_broadcast
+</div><pre>0
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="NET-107">
+<summary><span class="b b-pass">PASS</span><span class="id">NET-107</span><span class="t">Network parameter ip_respond_to_address_mask_broadcast</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '0', as recommended. Address-mask replies disclose the subnet layout.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/ip ip_respond_to_address_mask_broadcast
+</div><pre>0
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="medium" id="NET-108" open>
+<summary><span class="b b-medium">MEDIUM</span><span class="id">NET-108</span><span class="t">Network parameter ip_ignore_redirect</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '0'; recommended is 1. Accepting ICMP redirects lets a host on the local network rewrite this system's routing table and intercept traffic.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/ip ip_ignore_redirect
+</div><pre>0
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Applies immediately:</span>
+<code class="c">ndd -set /dev/ip ip_ignore_redirect 1</code>
+<span>ndd settings are lost at reboot. Make it persistent by adding the same command to a boot-time script or SMF service (for example /etc/init.d/nddconfig linked into /etc/rc2.d).</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="medium" id="NET-109" open>
+<summary><span class="b b-medium">MEDIUM</span><span class="id">NET-109</span><span class="t">Network parameter ip6_ignore_redirect</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '0'; recommended is 1. Accepting ICMPv6 redirects lets a host on the local link rewrite this system's routing table and intercept traffic.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/ip ip6_ignore_redirect
+</div><pre>0
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Applies immediately:</span>
+<code class="c">ndd -set /dev/ip ip6_ignore_redirect 1</code>
+<span>ndd settings are lost at reboot. Make it persistent by adding the same command to a boot-time script or SMF service (for example /etc/init.d/nddconfig linked into /etc/rc2.d).</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="NET-110" open>
+<summary><span class="b b-low">LOW</span><span class="id">NET-110</span><span class="t">Network parameter ip_send_redirects</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '1'; recommended is 0. Only routers need to send ICMP redirects; sending them discloses routing information.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/ip ip_send_redirects
+</div><pre>1
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Applies immediately:</span>
+<code class="c">ndd -set /dev/ip ip_send_redirects 0</code>
+<span>ndd settings are lost at reboot. Make it persistent by adding the same command to a boot-time script or SMF service (for example /etc/init.d/nddconfig linked into /etc/rc2.d).</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="NET-111" open>
+<summary><span class="b b-low">LOW</span><span class="id">NET-111</span><span class="t">Network parameter ip_strict_dst_multihoming</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '0'; recommended is 1. On a multihomed host, packets arriving on one interface for an address of another interface should be dropped to preserve network separation.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/ip ip_strict_dst_multihoming
+</div><pre>0
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Applies immediately:</span>
+<code class="c">ndd -set /dev/ip ip_strict_dst_multihoming 1</code>
+<span>ndd settings are lost at reboot. Make it persistent by adding the same command to a boot-time script or SMF service (for example /etc/init.d/nddconfig linked into /etc/rc2.d).</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="NET-119" open>
+<summary><span class="b b-low">LOW</span><span class="id">NET-119</span><span class="t">Network parameter ip6_strict_dst_multihoming</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '0'; recommended is 1. On a multihomed host, IPv6 packets arriving on one interface for an address of another interface should be dropped to preserve network separation.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/ip ip6_strict_dst_multihoming
+</div><pre>0
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Applies immediately:</span>
+<code class="c">ndd -set /dev/ip ip6_strict_dst_multihoming 1</code>
+<span>ndd settings are lost at reboot. Make it persistent by adding the same command to a boot-time script or SMF service (for example /etc/init.d/nddconfig linked into /etc/rc2.d).</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="NET-112">
+<summary><span class="b b-pass">PASS</span><span class="id">NET-112</span><span class="t">Network parameter tcp_rev_src_routes</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '0', as recommended. Reversing source routes on TCP connections lets an attacker spoof a trusted address and still receive the replies.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/tcp tcp_rev_src_routes
+</div><pre>0
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="NET-113" open>
+<summary><span class="b b-low">LOW</span><span class="id">NET-113</span><span class="t">Network parameter tcp_conn_req_max_q0</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '1024'; recommended is 4096 or higher. A larger queue of half-open connections makes SYN-flood denial of service harder.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/tcp tcp_conn_req_max_q0
+</div><pre>1024
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Applies immediately:</span>
+<code class="c">ndd -set /dev/tcp tcp_conn_req_max_q0 4096</code>
+<span>ndd settings are lost at reboot. Make it persistent by adding the same command to a boot-time script or SMF service (for example /etc/init.d/nddconfig linked into /etc/rc2.d).</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="NET-114" open>
+<summary><span class="b b-low">LOW</span><span class="id">NET-114</span><span class="t">Network parameter tcp_conn_req_max_q</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '128'; recommended is 1024 or higher. A larger queue of completed connections awaiting accept() makes connection-exhaustion attacks harder.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/tcp tcp_conn_req_max_q
+</div><pre>128
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Applies immediately:</span>
+<code class="c">ndd -set /dev/tcp tcp_conn_req_max_q 1024</code>
+<span>ndd settings are lost at reboot. Make it persistent by adding the same command to a boot-time script or SMF service (for example /etc/init.d/nddconfig linked into /etc/rc2.d).</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="medium" id="NET-115" open>
+<summary><span class="b b-medium">MEDIUM</span><span class="id">NET-115</span><span class="t">Network parameter tcp_strong_iss</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '1'; recommended is 2. Value 2 selects RFC 1948 initial sequence numbers; weaker settings make TCP sessions easier to spoof or hijack.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/tcp tcp_strong_iss
+</div><pre>1
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Edit /etc/default/inetinit (used at boot) and set:</span>
+<code class="l">TCP_STRONG_ISS=2</code>
+<span>To apply without a reboot:</span>
+<code class="c">ndd -set /dev/tcp tcp_strong_iss 2</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="NET-116" open>
+<summary><span class="b b-low">LOW</span><span class="id">NET-116</span><span class="t">Network parameter ip_respond_to_echo_multicast</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '1'; recommended is 0. Answering multicast pings lets one packet enumerate every host on the segment and can be used for amplification.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/ip ip_respond_to_echo_multicast
+</div><pre>1
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Applies immediately:</span>
+<code class="c">ndd -set /dev/ip ip_respond_to_echo_multicast 0</code>
+<span>ndd settings are lost at reboot. Make it persistent by adding the same command to a boot-time script or SMF service (for example /etc/init.d/nddconfig linked into /etc/rc2.d).</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="NET-117" open>
+<summary><span class="b b-low">LOW</span><span class="id">NET-117</span><span class="t">Network parameter ip6_respond_to_echo_multicast</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '1'; recommended is 0. Answering IPv6 multicast pings lets one packet enumerate every host on the link.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/ip ip6_respond_to_echo_multicast
+</div><pre>1
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Applies immediately:</span>
+<code class="c">ndd -set /dev/ip ip6_respond_to_echo_multicast 0</code>
+<span>ndd settings are lost at reboot. Make it persistent by adding the same command to a boot-time script or SMF service (for example /etc/init.d/nddconfig linked into /etc/rc2.d).</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="NET-118" open>
+<summary><span class="b b-low">LOW</span><span class="id">NET-118</span><span class="t">Network parameter ip6_send_redirects</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Current value is '1'; recommended is 0. Only routers need to send ICMPv6 redirects; sending them discloses routing information.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ndd -get /dev/ip ip6_send_redirects
+</div><pre>1
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Applies immediately:</span>
+<code class="c">ndd -set /dev/ip ip6_send_redirects 0</code>
+<span>ndd settings are lost at reboot. Make it persistent by adding the same command to a boot-time script or SMF service (for example /etc/init.d/nddconfig linked into /etc/rc2.d).</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="NET-033">
+<summary><span class="b b-pass">PASS</span><span class="id">NET-033</span><span class="t">NFS filesystems mounted without nosuid</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No NFS filesystem is mounted without nosuid (or none is mounted).
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk '($3 == "nfs" || $3 == "nfs3" || $3 == "nfs4") &amp;&amp; $4 !~ /nosuid/ &amp;&amp; $1 !~ /:vold\(pid/ { print $1 " on " $2 " (" $4 ")" }' /etc/mnttab
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="medium" id="NET-020" open>
+<summary><span class="b b-medium">MEDIUM</span><span class="id">NET-020</span><span class="t">Host firewall</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No host firewall (IP Filter or PF) is online. Every listening service is reachable from any network that can route to this host.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/ipfilter:default svc:/network/firewall:default
+</div><pre>svcs: Pattern 'svc:/network/firewall:default' doesn't match any instances
+disabled       svc:/network/ipfilter:default
+</pre><div class="rc">exit status 1</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Solaris 11.4 (PF): write a default-deny rule set in /etc/firewall/pf.conf, check it with 'pfctl -nf /etc/firewall/pf.conf', then:</span>
+<code class="c">svcadm enable svc:/network/firewall:default</code>
+<span>Solaris 10 / 11.0-11.3 (IP Filter): write rules in /etc/ipf/ipf.conf, then:</span>
+<code class="c">svcadm enable svc:/network/ipfilter:default</code>
+<span>Always keep a console session open while enabling a firewall so a rule mistake cannot lock you out.</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="NET-021" open>
+<summary><span class="b b-low">LOW</span><span class="id">NET-021</span><span class="t">TCP wrappers for inetd services</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">TCP wrappers are not enabled for inetd services, so /etc/hosts.allow and /etc/hosts.deny are not applied to them.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> inetadm -p | grep tcp_wrappers; ls -l /etc/hosts.allow /etc/hosts.deny
+</div><pre>tcp_wrappers=FALSE
+/etc/hosts.allow: No such file or directory
+/etc/hosts.deny: No such file or directory
+</pre><div class="rc">exit status 2</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Create /etc/hosts.allow (permitted networks) and /etc/hosts.deny ('ALL: ALL') first, then:</span>
+<code class="c">inetadm -M tcp_wrappers=TRUE</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="NET-030">
+<summary><span class="b b-pass">PASS</span><span class="id">NET-030</span><span class="t">NFS exports</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No filesystems are shared.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> cat /etc/dfs/sharetab
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="NET-031" open>
+<summary><span class="b b-low">LOW</span><span class="id">NET-031</span><span class="t">SNMP default community strings</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">An SNMP agent configuration file contains the default community string 'public' or 'private', but no SNMP agent is currently running. It becomes a real exposure the moment the agent is enabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep -i "^[[:space:]]*(rocommunity|rwcommunity|rocommunity6|rwcommunity6|com2sec|read-community|write-community)" /etc/sma/snmp/snmpd.conf /etc/net-snmp/snmp/snmpd.conf /etc/snmp/conf/snmpd.conf 2&gt;/dev/null | egrep -i "public|private"
+</div><pre>/etc/sma/snmp/snmpd.conf:rocommunity  public  
+/etc/sma/snmp/snmpd.conf:rwcommunity  private localhost .1.3.6.1.4.1.42.2.15
+/etc/snmp/conf/snmpd.conf:read-community  public 
+</pre><div class="rc">exit status 0</div></div>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/application/management/sma svc:/application/management/snmpdx svc:/application/management/net-snmp
+</div><pre>svcs: Pattern 'svc:/application/management/net-snmp' doesn't match any instances
+disabled       svc:/application/management/snmpdx:default
+disabled       svc:/application/management/sma:default
+</pre><div class="rc">exit status 1</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Replace the default community with a long random string restricted to the monitoring station (or configure SNMPv3) before the agent is ever enabled.</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="NET-032">
+<summary><span class="b b-pass">PASS</span><span class="id">NET-032</span><span class="t">SNMPv3 users with weak algorithms</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No SNMPv3 user is defined with MD5 or DES.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> for f in /etc/sma/snmp/snmpd.conf /etc/net-snmp/snmp/snmpd.conf /var/sma_snmp/snmpd.conf /var/net-snmp/snmpd.conf; do [ ! -f "$f" ] || nawk 'tolower($1) == "createuser" { print FILENAME ": createUser " $2 " " $3 " [passphrase hidden] " $5 }' "$f"; done
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="info" id="NET-040">
+<summary><span class="b b-info">INFO</span><span class="id">NET-040</span><span class="t">Listening TCP ports</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">14 listening TCP socket(s). Every entry bound to *.port or a non-loopback address is reachable from the network; confirm each one is required.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> netstat -an -f inet -P tcp | grep LISTEN; netstat -an -f inet6 -P tcp | grep LISTEN
+</div><pre>127.0.0.1.4999             *.*                0      0 49152      0 LISTEN
+      *.111                *.*                0      0 49152      0 LISTEN
+127.0.0.1.5987             *.*                0      0 49152      0 LISTEN
+127.0.0.1.898              *.*                0      0 49152      0 LISTEN
+127.0.0.1.32771            *.*                0      0 49152      0 LISTEN
+127.0.0.1.5988             *.*                0      0 49152      0 LISTEN
+127.0.0.1.32772            *.*                0      0 49152      0 LISTEN
+      *.22                 *.*                0      0 49152      0 LISTEN
+127.0.0.1.6788             *.*                0      0 49152      0 LISTEN
+127.0.0.1.6789             *.*                0      0 49152      0 LISTEN
+127.0.0.1.32798            *.*                0      0 49152      0 LISTEN
+127.0.0.1.25               *.*                0      0 49152      0 LISTEN
+127.0.0.1.587              *.*                0      0 49152      0 LISTEN
+      *.22                              *.*                             0      0 49152      0 LISTEN      
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+</section>
+<section class="cat"><h2>Services</h2>
+<details class="f" data-s="pass" id="SVC-001">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-001</span><span class="t">Telnet disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Telnet: not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/telnet:default
+</div><pre>disabled       svc:/network/telnet:default
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-002">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-002</span><span class="t">FTP disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">FTP: not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/ftp:default
+</div><pre>disabled       svc:/network/ftp:default
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-003">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-003</span><span class="t">r-services (rlogin, rsh, rexec) disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">r-services (rlogin, rsh, rexec): not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/login:rlogin svc:/network/shell:default svc:/network/rexec:default
+</div><pre>disabled       svc:/network/login:rlogin
+disabled       svc:/network/rexec:default
+disabled       svc:/network/shell:default
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-004">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-004</span><span class="t">TFTP disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">TFTP: not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/tftp/udp6:default
+</div><pre>svcs: Pattern 'svc:/network/tftp/udp6:default' doesn't match any instances
+</pre><div class="rc">exit status 1</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-005">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-005</span><span class="t">finger disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">finger: not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/finger:default
+</div><pre>disabled       svc:/network/finger:default
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-006">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-006</span><span class="t">Legacy RPC services (rex, rstat, rusers, wall, spray) disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Legacy RPC services (rex, rstat, rusers, wall, spray): not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/rpc/rex:default svc:/network/rpc/rstat:default svc:/network/rpc/rusers:default svc:/network/rpc/wall:default svc:/network/rpc/spray:default
+</div><pre>disabled       svc:/network/rpc/rstat:default
+disabled       svc:/network/rpc/rusers:default
+disabled       svc:/network/rpc/spray:default
+disabled       svc:/network/rpc/wall:default
+disabled       svc:/network/rpc/rex:default
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-007">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-007</span><span class="t">inetd test services (echo, discard, daytime, chargen, time) disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">inetd test services (echo, discard, daytime, chargen, time): not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/echo svc:/network/discard svc:/network/daytime svc:/network/chargen svc:/network/time
+</div><pre>disabled       svc:/network/chargen:dgram
+disabled       svc:/network/chargen:stream
+disabled       svc:/network/daytime:dgram
+disabled       svc:/network/daytime:stream
+disabled       svc:/network/discard:dgram
+disabled       svc:/network/discard:stream
+disabled       svc:/network/echo:dgram
+disabled       svc:/network/echo:stream
+disabled       svc:/network/time:dgram
+disabled       svc:/network/time:stream
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-008">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-008</span><span class="t">talk and comsat disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">talk and comsat: not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/talk svc:/network/comsat
+</div><pre>disabled       svc:/network/comsat:default
+disabled       svc:/network/talk:default
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-009">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-009</span><span class="t">NIS disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">NIS: not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/nis/server svc:/network/nis/client
+</div><pre>disabled       svc:/network/nis/server:default
+disabled       svc:/network/nis/client:default
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="SVC-010" open>
+<summary><span class="b b-low">LOW</span><span class="id">SVC-010</span><span class="t">CDE RPC services (ToolTalk, calendar manager) disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Enabled, but only on the local loopback transport, so not reachable from the network: svc:/network/rpc/cde-calendar-manager:default (online), svc:/network/rpc/cde-ttdbserver:tcp (online). Local users can still connect. These services have a long history of remotely exploitable vulnerabilities and are not needed on servers.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/rpc/cde-ttdbserver svc:/network/rpc/cde-calendar-manager
+</div><pre>online         svc:/network/rpc/cde-calendar-manager:default
+online         svc:/network/rpc/cde-ttdbserver:tcp
+</pre><div class="rc">exit status 0</div></div>
+<div class="ev"><div class="cl"><span class="pr">#</span> for f in svc:/network/rpc/cde-calendar-manager:default svc:/network/rpc/cde-ttdbserver:tcp; do inetadm -l $f | grep proto=; done
+</div><pre>         proto="ticlts"
+         proto="ticotsord"
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Confirm nothing depends on it ('svcs -D &lt;fmri&gt;' lists dependents), then disable it:</span>
+<code class="c">svcadm disable svc:/network/rpc/cde-calendar-manager:default</code>
+<code class="c">svcadm disable svc:/network/rpc/cde-ttdbserver:tcp</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="SVC-011" open>
+<summary><span class="b b-low">LOW</span><span class="id">SVC-011</span><span class="t">Graphical login disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Enabled: svc:/application/graphical-login/cde-login:default (online). A graphical desktop adds a large amount of exposed software (X11, XDMCP); servers should be administered over SSH.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/application/graphical-login/cde-login svc:/application/graphical-login/gdm svc:/application/gdm2-login
+</div><pre>svcs: Pattern 'svc:/application/graphical-login/gdm' doesn't match any instances
+disabled       svc:/application/gdm2-login:default
+online         svc:/application/graphical-login/cde-login:default
+</pre><div class="rc">exit status 1</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Confirm nothing depends on it ('svcs -D &lt;fmri&gt;' lists dependents), then disable it:</span>
+<code class="c">svcadm disable svc:/application/graphical-login/cde-login:default</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="SVC-012" open>
+<summary><span class="b b-low">LOW</span><span class="id">SVC-012</span><span class="t">Web management consoles disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Enabled: svc:/system/webconsole:console (online). Web administration consoles expose root-level management over HTTP(S) and are rarely patched.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/system/webconsole svc:/application/management/webmin
+</div><pre>disabled       svc:/application/management/webmin:default
+online         svc:/system/webconsole:console
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Confirm nothing depends on it ('svcs -D &lt;fmri&gt;' lists dependents), then disable it:</span>
+<code class="c">svcadm disable svc:/system/webconsole:console</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-013">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-013</span><span class="t">SNMP agents disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">SNMP agents: not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/application/management/sma svc:/application/management/snmpdx svc:/application/management/net-snmp
+</div><pre>svcs: Pattern 'svc:/application/management/net-snmp' doesn't match any instances
+disabled       svc:/application/management/snmpdx:default
+disabled       svc:/application/management/sma:default
+</pre><div class="rc">exit status 1</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-014">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-014</span><span class="t">UUCP disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">UUCP: not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/uucp
+</div><pre>disabled       svc:/network/uucp:default
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-015">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-015</span><span class="t">Service discovery (SLP, multicast DNS) disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Service discovery (SLP, multicast DNS): not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/slp svc:/network/dns/multicast
+</div><pre>svcs: Pattern 'svc:/network/dns/multicast' doesn't match any instances
+disabled       svc:/network/slp:default
+</pre><div class="rc">exit status 1</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-016">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-016</span><span class="t">Print services disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Print services: not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/application/print/server svc:/application/print/ipp-listener svc:/application/print/rfc1179 svc:/application/cups/scheduler svc:/application/cups/in-lpd
+</div><pre>svcs: Pattern 'svc:/application/cups/scheduler' doesn't match any instances
+svcs: Pattern 'svc:/application/cups/in-lpd' doesn't match any instances
+disabled       svc:/application/print/server:default
+disabled       svc:/application/print/ipp-listener:default
+disabled       svc:/application/print/rfc1179:default
+</pre><div class="rc">exit status 1</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="SVC-017" open>
+<summary><span class="b b-low">LOW</span><span class="id">SVC-017</span><span class="t">Removable media management disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Enabled, but only on the local loopback transport, so not reachable from the network: svc:/network/rpc/smserver:default (online). Local users can still connect. Automatic mounting of removable media lets anyone with physical access introduce files (including setuid programs unless mounted nosuid) and is not needed on servers.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/system/filesystem/rmvolmgr svc:/system/filesystem/volfs svc:/network/rpc/smserver
+</div><pre>svcs: Pattern 'svc:/system/filesystem/rmvolmgr' doesn't match any instances
+disabled       svc:/system/filesystem/volfs:default
+online         svc:/network/rpc/smserver:default
+</pre><div class="rc">exit status 1</div></div>
+<div class="ev"><div class="cl"><span class="pr">#</span> for f in svc:/network/rpc/smserver:default; do inetadm -l $f | grep proto=; done
+</div><pre>         proto="ticotsord"
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Confirm nothing depends on it ('svcs -D &lt;fmri&gt;' lists dependents), then disable it:</span>
+<code class="c">svcadm disable svc:/network/rpc/smserver:default</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-018">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-018</span><span class="t">Network boot services (rarp, bootparams) disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Network boot services (rarp, bootparams): not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/rarp svc:/network/rpc/bootparams
+</div><pre>disabled       svc:/network/rpc/bootparams:default
+disabled       svc:/network/rarp:default
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-019">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-019</span><span class="t">SMB file sharing disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">SMB file sharing: not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/smb/server svc:/network/samba svc:/network/wins
+</div><pre>svcs: Pattern 'svc:/network/smb/server' doesn't match any instances
+disabled       svc:/network/samba:default
+disabled       svc:/network/wins:default
+</pre><div class="rc">exit status 1</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-026">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-026</span><span class="t">Secure RPC key server (keyserv) disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Secure RPC key server (keyserv): not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/rpc/keyserv
+</div><pre>disabled       svc:/network/rpc/keyserv:default
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="SVC-027" open>
+<summary><span class="b b-low">LOW</span><span class="id">SVC-027</span><span class="t">Kerberos helper services (gss, ktkt_warn) disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Enabled, but only on the local loopback transport, so not reachable from the network: svc:/network/rpc/gss:default (online), svc:/network/security/ktkt_warn:default (online). Local users can still connect. These are only needed on hosts that use Kerberos; elsewhere they are network-reachable RPC services with no purpose.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/rpc/gss svc:/network/security/ktkt_warn
+</div><pre>online         svc:/network/rpc/gss:default
+online         svc:/network/security/ktkt_warn:default
+</pre><div class="rc">exit status 0</div></div>
+<div class="ev"><div class="cl"><span class="pr">#</span> for f in svc:/network/rpc/gss:default svc:/network/security/ktkt_warn:default; do inetadm -l $f | grep proto=; done
+</div><pre>         proto="ticotsord"
+         proto="ticotsord"
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Confirm nothing depends on it ('svcs -D &lt;fmri&gt;' lists dependents), then disable it:</span>
+<code class="c">svcadm disable svc:/network/rpc/gss:default</code>
+<code class="c">svcadm disable svc:/network/security/ktkt_warn:default</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="SVC-028" open>
+<summary><span class="b b-low">LOW</span><span class="id">SVC-028</span><span class="t">Automounter (autofs) disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Enabled: svc:/system/filesystem/autofs:default (online). The automounter mounts remote filesystems on demand, by default including any export of any host under /net. Keep it only where automounted home or data directories are used.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/system/filesystem/autofs
+</div><pre>online         svc:/system/filesystem/autofs:default
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Confirm nothing depends on it ('svcs -D &lt;fmri&gt;' lists dependents), then disable it:</span>
+<code class="c">svcadm disable svc:/system/filesystem/autofs:default</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-029">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-029</span><span class="t">Web server disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Web server: not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/http
+</div><pre>disabled       svc:/network/http:apache2
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-032">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-032</span><span class="t">VNC remote desktop disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">VNC remote desktop: not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/application/x11/xvnc-inetd svc:/application/vncserver
+</div><pre>svcs: Pattern 'svc:/application/vncserver' doesn't match any instances
+disabled       svc:/application/x11/xvnc-inetd:default
+</pre><div class="rc">exit status 1</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-040">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-040</span><span class="t">CDE subprocess control (dtspcd) disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">CDE subprocess control (dtspcd): not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/cde-spc:default
+</div><pre>disabled       svc:/network/cde-spc:default
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-041">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-041</span><span class="t">X font server and CDE print info disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">X font server and CDE print info: not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/application/x11/xfs:default svc:/network/rpc/cde-printinfo
+</div><pre>svcs: Pattern 'svc:/network/rpc/cde-printinfo' doesn't match any instances
+disabled       svc:/application/x11/xfs:default
+</pre><div class="rc">exit status 1</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="SVC-042" open>
+<summary><span class="b b-low">LOW</span><span class="id">SVC-042</span><span class="t">Legacy management agents (WBEM, Solaris Management Console, DMI) disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Enabled: svc:/application/management/wbem:default (online). These agents expose system management over the network and are no longer maintained; the Solaris Management Console tools that used them are obsolete.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/application/management/wbem svc:/application/management/seaport svc:/application/management/dmi
+</div><pre>disabled       svc:/application/management/seaport:default
+disabled       svc:/application/management/dmi:default
+online         svc:/application/management/wbem:default
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Confirm nothing depends on it ('svcs -D &lt;fmri&gt;' lists dependents), then disable it:</span>
+<code class="c">svcadm disable svc:/application/management/wbem:default</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-043">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-043</span><span class="t">NIS+ and smart card RPC services disabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">NIS+ and smart card RPC services: not installed or disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/rpc/nisplus svc:/network/rpc/ocfserv
+</div><pre>disabled       svc:/network/rpc/nisplus:default
+disabled       svc:/network/rpc/ocfserv:default
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-045">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-045</span><span class="t">CDE login does not answer XDMCP requests</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">dtlogin is online but its XDMCP port is disabled.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/application/graphical-login/cde-login
+</div><pre>online         svc:/application/graphical-login/cde-login:default
+</pre><div class="rc">exit status 0</div></div>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcprop -p dtlogin/args svc:/application/graphical-login/cde-login 2&gt;&amp;1; egrep "^[[:space:]]*Dtlogin\.requestPort" /etc/dt/config/Xconfig /usr/dt/config/Xconfig 2&gt;/dev/null
+</div><pre>\ -udpPort\ 0
+</pre><div class="rc">exit status 2</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-037">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-037</span><span class="t">NFS server accepts requests from privileged ports only</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">The NFS server is not running.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/nfs/server:default
+</div><pre>disabled       svc:/network/nfs/server:default
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="SVC-033" open>
+<summary><span class="b b-low">LOW</span><span class="id">SVC-033</span><span class="t">Automounter -hosts map (/net)</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">The automounter's -hosts map is active (see output). Any user can make this system mount every export of any NFS server simply by changing into /net/&lt;hostname&gt;, including servers they control.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> grep -v "^[[:space:]]*#" /etc/auto_master | grep -- "-hosts"
+</div><pre>/net		-hosts		-nosuid,nobrowse
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Comment out the -hosts line in /etc/auto_master, then reload the maps (existing mounts stay until idle):</span>
+<code class="l">#/net  -hosts  -nosuid,nobrowse</code>
+<code class="c">automount -v</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="SVC-034" open>
+<summary><span class="b b-low">LOW</span><span class="id">SVC-034</span><span class="t">sendmail privacy options</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">sendmail's PrivacyOptions do not disable the VRFY and EXPN commands, so anyone who can reach the SMTP port can test which account names exist and expand aliases.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> grep -i "PrivacyOptions" /etc/mail/sendmail.cf
+</div><pre>O PrivacyOptions=authwarnings
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Set the option in the .mc source and rebuild sendmail.cf, or edit /etc/mail/sendmail.cf directly, then restart sendmail:</span>
+<code class="l">O PrivacyOptions=goaway,noetrn,restrictmailq,restrictqrun</code>
+<code class="c">svcadm restart svc:/network/smtp:sendmail</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="info" id="SVC-035">
+<summary><span class="b b-info">INFO</span><span class="id">SVC-035</span><span class="t">Legacy run-control (rc) services</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">16 service(s) were started from legacy /etc/rc*.d scripts. SMF does not supervise, restart or restrict them, and they are easy to overlook in reviews. Confirm each is required; rename the S* script to disable one.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,stime,fmri | nawk '$1 == "legacy_run"'
+</div><pre>legacy_run     17:16:07 lrc:/etc/rcS_d/S50sk98sol
+legacy_run     17:16:09 lrc:/etc/rc2_d/S10lu
+legacy_run     17:16:09 lrc:/etc/rc2_d/S20sysetup
+legacy_run     17:16:09 lrc:/etc/rc2_d/S40llc2
+legacy_run     17:16:09 lrc:/etc/rc2_d/S42ncakmod
+legacy_run     17:16:09 lrc:/etc/rc2_d/S47pppd
+legacy_run     17:16:09 lrc:/etc/rc2_d/S70uucp
+legacy_run     17:16:09 lrc:/etc/rc2_d/S72autoinstall
+legacy_run     17:16:09 lrc:/etc/rc2_d/S73cachefs_daemon
+legacy_run     17:16:09 lrc:/etc/rc2_d/S81dodatadm_udaplt
+legacy_run     17:16:09 lrc:/etc/rc2_d/S89PRESERVE
+legacy_run     17:16:09 lrc:/etc/rc2_d/S94ncalogd
+legacy_run     17:16:13 lrc:/etc/rc2_d/S98deallocate
+legacy_run     17:16:13 lrc:/etc/rc3_d/S16boot_server
+legacy_run     17:16:13 lrc:/etc/rc3_d/S50apache
+legacy_run     17:16:13 lrc:/etc/rc3_d/S80mipagent
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-036">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-036</span><span class="t">Default umask of system daemons</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Daemons start with umask 022.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcprop -p umask/umask svc:/system/environment:init 2&gt;&amp;1; grep CMASK /etc/default/init 2&gt;&amp;1
+</div><pre>svcprop: Pattern 'svc:/system/environment:init' doesn't match any entities
+# TZ, LANG, CMASK, or any of the LC_* environment variables.  value may
+CMASK=022
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-023">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-023</span><span class="t">X server does not listen on TCP</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">The X server is not installed or does not listen on TCP.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcprop -p options/tcp_listen svc:/application/x11/x11-server
+</div><pre>false
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="SVC-024" open>
+<summary><span class="b b-low">LOW</span><span class="id">SVC-024</span><span class="t">Legacy entries in inetd.conf</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">/etc/inet/inetd.conf contains active entries (see output). They are converted into SMF services the next time 'inetconv' runs, which can silently re-enable network services nobody reviews.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> grep -v "^[[:space:]]*#" /etc/inet/inetd.conf | grep .
+</div><pre>100235/1 tli rpc/ticotsord wait root /usr/lib/fs/cachefs/cachefsd cachefsd
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Comment out the entries that are not needed. For those that are, confirm the converted service exists and is in the intended state:</span>
+<code class="c">inetadm | grep &lt;service-name&gt;</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-025">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-025</span><span class="t">Mail aliases that run programs</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No mail alias delivers to a program.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> grep -v "^[[:space:]]*#" /etc/mail/aliases | grep "|"
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 1</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-020">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-020</span><span class="t">sendmail accepts local connections only</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">sendmail is online and listens on the loopback address only.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/smtp:sendmail
+</div><pre>online         svc:/network/smtp:sendmail
+</pre><div class="rc">exit status 0</div></div>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcprop -p config/local_only svc:/network/smtp:sendmail
+</div><pre>true
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-021">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-021</span><span class="t">rpcbind accepts local connections only</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">rpcbind is online and answers local requests only.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/rpc/bind:default
+</div><pre>online         svc:/network/rpc/bind:default
+</pre><div class="rc">exit status 0</div></div>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcprop -p config/local_only svc:/network/rpc/bind:default
+</div><pre>true
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SVC-022">
+<summary><span class="b b-pass">PASS</span><span class="id">SVC-022</span><span class="t">syslogd does not accept remote messages</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">syslogd does not listen for messages from the network.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcprop -p config/log_from_remote svc:/system/system-log:default
+</div><pre>false
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="SVC-030" open>
+<summary><span class="b b-low">LOW</span><span class="id">SVC-030</span><span class="t">Services in maintenance or degraded state</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">SMF reports services that are enabled but not running (see output). A failed security service (auditing, firewall, logging) silently removes a control.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -x
+</div><pre>svc:/network/rpc/nisplus:default (NIS+)
+ State: disabled since Tue Dec 01 17:16:05 2026
+Reason: Disabled by an administrator.
+   See: http://sun.com/msg/SMF-8000-05
+   See: rpc.nisd(1M)
+Impact: 1 dependent service is not running.  (Use -v for list.)
+
+svc:/network/nis/client:default (NIS (YP) client)
+ State: disabled since Tue Dec 01 17:16:05 2026
+Reason: Disabled by an administrator.
+   See: http://sun.com/msg/SMF-8000-05
+   See: ypstart(1M)
+Impact: 1 dependent service is not running.  (Use -v for list.)
+
+svc:/network/ldap/client:default (LDAP client)
+ State: disabled since Tue Dec 01 17:16:05 2026
+Reason: Disabled by an administrator.
+   See: http://sun.com/msg/SMF-8000-05
+   See: ldap_cachemgr(1M)
+Impact: 1 dependent service is not running.  (Use -v for list.)
+
+svc:/network/dns/client:default (DNS resolver)
+ State: disabled since Tue Dec 01 17:16:05 2026
+Reason: Disabled by an administrator.
+   See: http://sun.com/msg/SMF-8000-05
+   See: resolver(3RESOLV)
+Impact: 1 dependent service is not running.  (Use -v for list.)
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Read the log file named in the output, correct the cause, then clear the state:</span>
+<code class="c">svcadm clear &lt;fmri&gt;</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="info" id="SVC-031">
+<summary><span class="b b-info">INFO</span><span class="id">SVC-031</span><span class="t">Enabled inetd services</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">7 inetd-managed service(s) are enabled. Each is started on demand for any client that connects; disable those that are not needed with 'inetadm -d &lt;fmri&gt;'.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> inetadm | nawk '$1 == "enabled"'
+</div><pre>enabled   online         svc:/application/font/stfsloader:default
+enabled   online         svc:/network/rpc/cde-calendar-manager:default
+enabled   online         svc:/network/rpc/cde-ttdbserver:tcp
+enabled   online         svc:/network/rpc/gss:default
+enabled   online         svc:/network/rpc/smserver:default
+enabled   online         svc:/network/security/ktkt_warn:default
+enabled   online         svc:/network/rpc-100235_1/rpc_ticotsord:default
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+</section>
+<section class="cat"><h2>SSH</h2>
+<details class="f" data-s="pass" id="SSH-001">
+<summary><span class="b b-pass">PASS</span><span class="id">SSH-001</span><span class="t">sshd_config: Protocol</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Only SSH protocol version 2 is in use.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "protocol"' /etc/ssh/sshd_config
+</div><pre>Protocol 2
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="high" id="SSH-002" open>
+<summary><span class="b b-high">HIGH</span><span class="id">SSH-002</span><span class="t">sshd_config: PermitRootLogin</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">root can log in directly over SSH with a password. This exposes the most privileged account to password guessing and removes individual accountability.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "permitrootlogin"' /etc/ssh/sshd_config
+</div><pre>PermitRootLogin yes
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Make sure an administrator account can log in and become root (su/RBAC/sudo) first. Then edit /etc/ssh/sshd_config and set:</span>
+<code class="l">PermitRootLogin no</code>
+<span>Check the syntax, then restart (existing sessions stay connected; keep one open until you have verified a new login works):</span>
+<code class="c">/usr/lib/ssh/sshd -t</code>
+<code class="c">svcadm restart svc:/network/ssh:default</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SSH-003">
+<summary><span class="b b-pass">PASS</span><span class="id">SSH-003</span><span class="t">sshd_config: PermitEmptyPasswords</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">PermitEmptyPasswords is 'no'. Accounts with an empty password must never be reachable over the network.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "permitemptypasswords"' /etc/ssh/sshd_config
+</div><pre>PermitEmptyPasswords no
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SSH-004">
+<summary><span class="b b-pass">PASS</span><span class="id">SSH-004</span><span class="t">sshd_config: IgnoreRhosts</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">IgnoreRhosts is 'yes'. Per-user .rhosts/.shosts files must not grant password-less access.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "ignorerhosts"' /etc/ssh/sshd_config
+</div><pre>IgnoreRhosts yes
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SSH-005">
+<summary><span class="b b-pass">PASS</span><span class="id">SSH-005</span><span class="t">sshd_config: HostbasedAuthentication</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">HostbasedAuthentication is 'no' (not set in the file; the built-in default applies). Host-based authentication trusts the client machine instead of the user.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "hostbasedauthentication"' /etc/ssh/sshd_config
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SSH-006">
+<summary><span class="b b-pass">PASS</span><span class="id">SSH-006</span><span class="t">sshd_config: PermitUserEnvironment</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">PermitUserEnvironment is 'no' (not set in the file; the built-in default applies). Letting users set environment variables can bypass access restrictions (for example through LD_PRELOAD).
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "permituserenvironment"' /etc/ssh/sshd_config
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SSH-007">
+<summary><span class="b b-pass">PASS</span><span class="id">SSH-007</span><span class="t">sshd_config: StrictModes</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">StrictModes is 'yes'. StrictModes makes sshd refuse keys kept in files or directories that other users can write.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "strictmodes"' /etc/ssh/sshd_config
+</div><pre>StrictModes yes
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SSH-008">
+<summary><span class="b b-pass">PASS</span><span class="id">SSH-008</span><span class="t">sshd_config: MaxAuthTries</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">MaxAuthTries is '6'. Limits password guesses per connection.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "maxauthtries"' /etc/ssh/sshd_config
+</div><pre>MaxAuthTries	6
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="SSH-009" open>
+<summary><span class="b b-low">LOW</span><span class="id">SSH-009</span><span class="t">sshd_config: X11Forwarding</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">X11Forwarding is 'yes'; recommended is 'no'. X11 forwarding lets a compromised server-side account attack the X display of connecting administrators. Disable it unless needed.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "x11forwarding"' /etc/ssh/sshd_config
+</div><pre>X11Forwarding yes
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Edit /etc/ssh/sshd_config and set:</span>
+<code class="l">X11Forwarding no</code>
+<span>Check the syntax, then restart (existing sessions stay connected; keep one open until you have verified a new login works):</span>
+<code class="c">/usr/lib/ssh/sshd -t</code>
+<code class="c">svcadm restart svc:/network/ssh:default</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="SSH-010" open>
+<summary><span class="b b-low">LOW</span><span class="id">SSH-010</span><span class="t">sshd_config: ClientAliveInterval</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">ClientAliveInterval is '0' (not set in the file; the built-in default applies); recommended is a value greater than 0. Without a keep-alive interval, dead and idle sessions are never cleaned up.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "clientaliveinterval"' /etc/ssh/sshd_config
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Edit /etc/ssh/sshd_config and set:</span>
+<code class="l">ClientAliveInterval 300</code>
+<span>Check the syntax, then restart (existing sessions stay connected; keep one open until you have verified a new login works):</span>
+<code class="c">/usr/lib/ssh/sshd -t</code>
+<code class="c">svcadm restart svc:/network/ssh:default</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="SSH-011" open>
+<summary><span class="b b-low">LOW</span><span class="id">SSH-011</span><span class="t">sshd_config: Banner</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Banner is 'not set' (not set in the file; the built-in default applies); recommended is a configured value. A pre-login legal notice is required by most security policies.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "banner"' /etc/ssh/sshd_config
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Edit /etc/ssh/sshd_config and set:</span>
+<code class="l">Banner /etc/issue</code>
+<span>Check the syntax, then restart (existing sessions stay connected; keep one open until you have verified a new login works):</span>
+<code class="c">/usr/lib/ssh/sshd -t</code>
+<code class="c">svcadm restart svc:/network/ssh:default</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SSH-012">
+<summary><span class="b b-pass">PASS</span><span class="id">SSH-012</span><span class="t">sshd_config: LogLevel</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">LogLevel is 'info'. INFO (or VERBOSE) is needed to record logins and key fingerprints.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "loglevel"' /etc/ssh/sshd_config
+</div><pre>LogLevel info
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="medium" id="SSH-013" open>
+<summary><span class="b b-medium">MEDIUM</span><span class="id">SSH-013</span><span class="t">sshd: weak ciphers, MACs, key exchange and host key algorithms</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Ciphers and MACs are not set in /etc/ssh/sshd_config, so the SunSSH built-in defaults apply. On Solaris 10 these offer arcfour (RC4), 3des-cbc, blowfish-cbc and AES in CBC mode, and the MACs hmac-md5, hmac-md5-96 and hmac-sha1-96. A client or an attacker in the path can negotiate them.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> /usr/lib/ssh/sshd -T 2&gt;/dev/null | egrep -i '^(ciphers|macs|kexalgorithms|hostkeyalgorithms) '
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 1</div></div>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "ciphers" || tolower($1) == "macs" || tolower($1) == "kexalgorithms" || tolower($1) == "hostkeyalgorithms"' /etc/ssh/sshd_config
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Edit /etc/ssh/sshd_config and list only strong algorithms that your SSH version supports ('ssh -Q cipher', 'ssh -Q mac', 'ssh -Q kex' show them on OpenSSH). For OpenSSH:</span>
+<code class="l">Ciphers aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr</code>
+<code class="l">MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,hmac-sha2-512,hmac-sha2-256</code>
+<code class="l">KexAlgorithms curve25519-sha256,ecdh-sha2-nistp384,diffie-hellman-group-exchange-sha256</code>
+<span>For SunSSH on Solaris 10 (it has no GCM ciphers, and hmac-sha2 MACs only exist at later patch levels - list only what 'man sshd_config' on this host names, because sshd refuses to start on an unknown algorithm):</span>
+<code class="l">Ciphers aes256-ctr,aes192-ctr,aes128-ctr</code>
+<code class="l">MACs hmac-sha1</code>
+<span>Check the syntax, then restart (existing sessions stay connected; keep one open until you have verified a new login works):</span>
+<code class="c">/usr/lib/ssh/sshd -t</code>
+<code class="c">svcadm restart svc:/network/ssh:default</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SSH-014">
+<summary><span class="b b-pass">PASS</span><span class="id">SSH-014</span><span class="t">sshd_config: GatewayPorts</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">GatewayPorts is 'no'. With GatewayPorts enabled, ports forwarded by any user are reachable from the network, turning the server into an uncontrolled relay.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "gatewayports"' /etc/ssh/sshd_config
+</div><pre>GatewayPorts no
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SSH-020">
+<summary><span class="b b-pass">PASS</span><span class="id">SSH-020</span><span class="t">sshd_config: X11UseLocalhost</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">X11UseLocalhost is 'yes'. When set to no, forwarded X11 displays listen on all interfaces and can be reached by other hosts.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "x11uselocalhost"' /etc/ssh/sshd_config
+</div><pre>X11UseLocalhost yes
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="SSH-021" open>
+<summary><span class="b b-low">LOW</span><span class="id">SSH-021</span><span class="t">sshd_config: GSSAPIAuthentication</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">GSSAPIAuthentication is 'yes' (not set in the file; the built-in default applies); recommended is 'no'. On Oracle Solaris the built-in default for GSSAPI (Kerberos) authentication is yes. On hosts that do not use Kerberos it only adds pre-authentication attack surface.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "gssapiauthentication"' /etc/ssh/sshd_config
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Edit /etc/ssh/sshd_config and set:</span>
+<code class="l">GSSAPIAuthentication no</code>
+<span>Check the syntax, then restart (existing sessions stay connected; keep one open until you have verified a new login works):</span>
+<code class="c">/usr/lib/ssh/sshd -t</code>
+<code class="c">svcadm restart svc:/network/ssh:default</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SSH-022">
+<summary><span class="b b-pass">PASS</span><span class="id">SSH-022</span><span class="t">sshd_config: PrintLastLog</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">PrintLastLog is 'yes' (not set in the file; the built-in default applies). Showing the previous login time and source at login lets users notice when someone else has used their account.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "printlastlog"' /etc/ssh/sshd_config
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="SSH-015" open>
+<summary><span class="b b-low">LOW</span><span class="id">SSH-015</span><span class="t">sshd_config: LoginGraceTime</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">LoginGraceTime is 600 seconds (0 means no limit). Unauthenticated connections that stay open that long make it easier to exhaust the connection slots of sshd.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) == "logingracetime"' /etc/ssh/sshd_config
+</div><pre>LoginGraceTime 600
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Edit /etc/ssh/sshd_config and set:</span>
+<code class="l">LoginGraceTime 60</code>
+<span>Check the syntax, then restart (existing sessions stay connected; keep one open until you have verified a new login works):</span>
+<code class="c">/usr/lib/ssh/sshd -t</code>
+<code class="c">svcadm restart svc:/network/ssh:default</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="SSH-016" open>
+<summary><span class="b b-low">LOW</span><span class="id">SSH-016</span><span class="t">sshd_config: logins limited to named users or groups</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No AllowUsers, AllowGroups, DenyUsers or DenyGroups directive is set, so every account with valid credentials - including service and application accounts - can log in over SSH.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk 'tolower($1) ~ /^(allowusers|allowgroups|denyusers|denygroups)$/' /etc/ssh/sshd_config
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Create a group for people who need shell access, add them, then edit /etc/ssh/sshd_config (make sure your own account is in the group first):</span>
+<code class="l">AllowGroups sshusers</code>
+<span>Check the syntax, then restart (existing sessions stay connected; keep one open until you have verified a new login works):</span>
+<code class="c">/usr/lib/ssh/sshd -t</code>
+<code class="c">svcadm restart svc:/network/ssh:default</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="medium" id="SSH-017" open>
+<summary><span class="b b-medium">MEDIUM</span><span class="id">SSH-017</span><span class="t">SSH host keys: type and size</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Weak SSH host keys: DSA host key /etc/ssh/ssh_host_dsa_key.pub, 1024-bit RSA host key /etc/ssh/ssh_host_rsa_key.pub. DSA keys are limited to 1024 bits with SHA-1, and RSA keys under 2048 bits can be factored with realistic resources; either allows the server to be impersonated.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> for f in /etc/ssh/ssh_host_*_key.pub; do [ ! -f "$f" ] || { printf "%s: " "$f"; ssh-keygen -l -f "$f"; }; done
+</div><pre>/etc/ssh/ssh_host_dsa_key.pub: 1024 d3:39:b9:df:cd:02:d9:57:15:95:fb:55:41:8f:bf:9e /etc/ssh/ssh_host_dsa_key.pub
+/etc/ssh/ssh_host_rsa_key.pub: 1024 ef:d9:0c:d3:dc:c3:2c:cd:7e:49:5a:e2:62:cb:a4:21 /etc/ssh/ssh_host_rsa_key.pub
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Generate a strong replacement, remove the weak key and its HostKey line from /etc/ssh/sshd_config, and tell users the host key fingerprint will change:</span>
+<code class="c">ssh-keygen -t rsa -b 4096 -N '' -f /etc/ssh/ssh_host_rsa_key</code>
+<code class="c">mv /etc/ssh/ssh_host_dsa_key /etc/ssh/ssh_host_dsa_key.disabled</code>
+<code class="c">mv /etc/ssh/ssh_host_dsa_key.pub /etc/ssh/ssh_host_dsa_key.pub.disabled</code>
+<span>Check the syntax, then restart (existing sessions stay connected; keep one open until you have verified a new login works):</span>
+<code class="c">/usr/lib/ssh/sshd -t</code>
+<code class="c">svcadm restart svc:/network/ssh:default</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="info" id="SSH-018">
+<summary><span class="b b-info">INFO</span><span class="id">SSH-018</span><span class="t">Weak key types in authorized_keys files</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Authorised keys per account and key type are listed in the output; no DSA keys. Confirm every key still belongs to a current user or automation job.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> local_homes | while read d; do for f in "$d/.ssh/authorized_keys" "$d/.ssh/authorized_keys2"; do [ ! -f "$f" ] || nawk -v f="$f" '/^[^#]/ { for (i = 1; i &lt;= NF; i++) if ($i ~ /^(ssh-|ecdsa-|sk-)/) { n[$i]++; break } } END { for (t in n) print f ": " n[t] " " t " key(s)" }' "$f"; done; done
+</div><pre>//.ssh/authorized_keys: 1 ssh-rsa key(s)
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="SSH-019">
+<summary><span class="b b-pass">PASS</span><span class="id">SSH-019</span><span class="t">SSH client defaults (ssh_config)</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No insecure defaults in /etc/ssh/ssh_config.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep -i "^[[:space:]]*(Protocol|Ciphers|MACs|StrictHostKeyChecking|HostbasedAuthentication|ForwardAgent)[[:space:]=]" /etc/ssh/ssh_config
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 1</div></div>
+</div>
+</details>
+</section>
+<section class="cat"><h2>Cryptography and certificates</h2>
+<details class="f" data-s="low" id="CRYPT-001" open>
+<summary><span class="b b-low">LOW</span><span class="id">CRYPT-001</span><span class="t">OpenSSL version</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">The system OpenSSL is from an old branch (OpenSSL 0.9.7d 17 Mar 2004 (+ security fixes for: CVE-2005-2969 CVE-2006-2937 CVE-2006-2940 CVE-2006-3738 CVE-2006-4339 CVE-2006-4343 CVE-2006-7250 CVE-2007-5135 CVE-2007-3108 CVE-2008-5077 CVE-2008-7270 CVE-2009-0590 CVE-2009-2409 CVE-2009-3555 CVE-2010-4180 CVE-2011-4576 CVE-2011-4619 CVE-2012-0884 CVE-2012-1165 CVE-2012-2110 CVE-2012-2131 CVE-2012-2333)). The 0.9.x branch has no TLS 1.2 and the 1.0.x branch no TLS 1.3; both are out of upstream support and only safe if the OS vendor still backports fixes to this exact package.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> /usr/sfw/bin/openssl version
+</div><pre>OpenSSL 0.9.7d 17 Mar 2004 (+ security fixes for: CVE-2005-2969 CVE-2006-2937 CVE-2006-2940 CVE-2006-3738 CVE-2006-4339 CVE-2006-4343 CVE-2006-7250 CVE-2007-5135 CVE-2007-3108 CVE-2008-5077 CVE-2008-7270 CVE-2009-0590 CVE-2009-2409 CVE-2009-3555 CVE-2010-4180 CVE-2011-4576 CVE-2011-4619 CVE-2012-0884 CVE-2012-1165 CVE-2012-2110 CVE-2012-2131 CVE-2012-2333)
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Apply the latest OS patches/SRU, which carry the vendor's OpenSSL fixes. For Internet-facing services on Solaris 10 consider a separately maintained current OpenSSL build.</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="CRYPT-002">
+<summary><span class="b b-pass">PASS</span><span class="id">CRYPT-002</span><span class="t">Certificates: weak signatures, short keys, expiry</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No certificate files found under /etc outside the bundled CA trust stores.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> cert_files | while read f; do cert_info "$f"; done
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="CRYPT-003">
+<summary><span class="b b-pass">PASS</span><span class="id">CRYPT-003</span><span class="t">Private keys readable by all users</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No world-readable private key files (*.key, *.pem, SSH host keys) under /etc.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> find /etc -xdev -type f \( -name "*.key" -o -name "*.pem" -o -name "ssh_host_*_key" \) -perm -0004 -exec grep -l "PRIVATE KEY" {} \; 2&gt;/dev/null
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="CRYPT-004">
+<summary><span class="b b-pass">PASS</span><span class="id">CRYPT-004</span><span class="t">Kerberos: weak encryption types</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No weak Kerberos encryption types are explicitly enabled (or Kerberos is not configured).
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep -i "allow_weak_crypto|enctypes" /etc/krb5/krb5.conf /etc/krb5.conf 2&gt;/dev/null | grep -v ":[[:space:]]*[#;]"
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 1</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="CRYPT-005">
+<summary><span class="b b-pass">PASS</span><span class="id">CRYPT-005</span><span class="t">IPsec / IKE: weak algorithms</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No weak algorithms in the IKE and IPsec policy files (or IPsec is not configured).
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep -i "auth_alg|encr_alg|oakley_group|p2_pfs" /etc/inet/ike/config /etc/inet/ike/ikev2.config /etc/inet/ipsecinit.conf 2&gt;/dev/null | grep -v ":[[:space:]]*#"
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 1</div></div>
+</div>
+</details>
+<details class="f" data-s="medium" id="CRYPT-006" open>
+<summary><span class="b b-medium">MEDIUM</span><span class="id">CRYPT-006</span><span class="t">Web server TLS protocols and ciphers</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Web server TLS settings enable obsolete protocols or weak cipher suites: /etc/apache2/ssl-std.conf:SSLCipherSuite ALL:!ADH:!EXPORT56:RC4+RSA:+HIGH:+MEDIUM:+LOW:+SSLv2:+EXP:+eNULL   &lt;-- weak: rc4 low exp enull, /etc/apache2/ssl.conf:SSLCipherSuite ALL:!ADH:!EXPORT56:-AES256-SHA:-DHE-RSA-AES256-SHA:-DHE-DSS-AES256-SHA:RC4+RSA:+HIGH:+MEDIUM:+LOW:+SSLv2:+EXP:+eNULL   &lt;-- weak: rc4 low exp enull
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> find /etc/apache2 /etc/apache /etc/httpd /etc/nginx /etc/lighttpd -type f \( -name "*.conf" -o -name "*.conf.d" \) -exec egrep -i "^[[:space:]]*(SSLProtocol|SSLCipherSuite|ssl_protocols|ssl_ciphers)[[:space:]]" {} /dev/null \; 2&gt;/dev/null
+</div><pre>/etc/apache2/ssl-std.conf:SSLCipherSuite ALL:!ADH:!EXPORT56:RC4+RSA:+HIGH:+MEDIUM:+LOW:+SSLv2:+EXP:+eNULL
+/etc/apache2/ssl.conf:SSLCipherSuite ALL:!ADH:!EXPORT56:-AES256-SHA:-DHE-RSA-AES256-SHA:-DHE-DSS-AES256-SHA:RC4+RSA:+HIGH:+MEDIUM:+LOW:+SSLv2:+EXP:+eNULL
+</pre><div class="rc">exit status 1</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Apache (mod_ssl) - edit the listed file, check with 'apachectl configtest' and restart:</span>
+<code class="l">SSLProtocol -all +TLSv1.2 +TLSv1.3</code>
+<code class="l">SSLCipherSuite HIGH:!aNULL:!MD5:!3DES:!RC4</code>
+<code class="l">SSLHonorCipherOrder on</code>
+<span>nginx:</span>
+<code class="l">ssl_protocols TLSv1.2 TLSv1.3;</code>
+<code class="l">ssl_ciphers HIGH:!aNULL:!MD5:!3DES:!RC4;</code>
+</div>
+</div>
+</details>
+</section>
+<section class="cat"><h2>Logging and auditing</h2>
+<details class="f" data-s="pass" id="LOG-001">
+<summary><span class="b b-pass">PASS</span><span class="id">LOG-001</span><span class="t">System logging service</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">The system-log service is online.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/system/system-log
+</div><pre>online         svc:/system/system-log:default
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="LOG-002" open>
+<summary><span class="b b-low">LOW</span><span class="id">LOG-002</span><span class="t">Authentication events are logged to a file or log host</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No active rule in /etc/syslog.conf writes auth.notice / auth.info messages to a file or log host. Failed logins and su attempts then only reach the console.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> grep -v '^#' /etc/syslog.conf | grep auth
+</div><pre>*.err;kern.notice;auth.notice			/dev/sysmsg
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Add this line to /etc/syslog.conf (the separator must be TABs), create the file and refresh syslog:</span>
+<code class="l">auth.info	/var/log/authlog</code>
+<code class="c">touch /var/log/authlog; chmod 600 /var/log/authlog</code>
+<code class="c">svcadm refresh svc:/system/system-log:default</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="LOG-003" open>
+<summary><span class="b b-low">LOW</span><span class="id">LOG-003</span><span class="t">Logs are forwarded to a remote log host</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Logs are kept on this host only (no syslog rule sends them to another machine; 'loghost' is the local host or is not defined). An intruder with root access can erase the evidence, and logs are lost if the disk fails.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> grep -v '^#' /etc/syslog.conf | grep '@'; grep loghost /etc/inet/hosts
+</div><pre>mail.debug			ifdef(`LOGHOST', /var/log/syslog, @loghost)
+</pre><div class="rc">exit status 1</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Point the loghost alias at your central log server in /etc/inet/hosts and forward the important facilities in /etc/syslog.conf (TAB separated):</span>
+<code class="l">&lt;log-server-ip&gt;	&lt;log-server-name&gt; loghost</code>
+<code class="l">*.err;auth.info;kern.notice	@loghost</code>
+<code class="c">svcadm refresh svc:/system/system-log:default</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="LOG-004" open>
+<summary><span class="b b-low">LOW</span><span class="id">LOG-004</span><span class="t">Failed login attempts are recorded (loginlog)</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">/var/adm/loginlog does not exist. login(1) only records repeated failed attempts if this file is present.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /var/adm/loginlog
+</div><pre>/var/adm/loginlog: No such file or directory
+</pre><div class="rc">exit status 2</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><code class="c">touch /var/adm/loginlog</code>
+<code class="c">chown root:sys /var/adm/loginlog</code>
+<code class="c">chmod 600 /var/adm/loginlog</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="LOG-005">
+<summary><span class="b b-pass">PASS</span><span class="id">LOG-005</span><span class="t">su attempts are logged</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">su attempts are written to /var/adm/sulog and to syslog.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep "^(SULOG|SYSLOG)=" /etc/default/su
+</div><pre>SULOG=/var/adm/sulog
+SYSLOG=YES
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="LOG-006">
+<summary><span class="b b-pass">PASS</span><span class="id">LOG-006</span><span class="t">Solaris auditing is enabled</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">The audit service is running.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/system/auditd:default
+</div><pre>online         svc:/system/auditd:default
+</pre><div class="rc">exit status 0</div></div>
+<div class="ev"><div class="cl"><span class="pr">#</span> auditconfig -getcond
+</div><pre>audit condition = auditing
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="LOG-007" open>
+<summary><span class="b b-low">LOW</span><span class="id">LOG-007</span><span class="t">Audit classes include login and administrative events</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">The default audit flags do not include the login/logout class (lo), so auditing records little of value.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep "^(flags|naflags|minfree):" /etc/security/audit_control
+</div><pre>flags:
+minfree:20
+naflags:lo
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Edit /etc/security/audit_control, then run 'audit -s':</span>
+<code class="l">flags:lo,ad,am,ex</code>
+<code class="l">naflags:lo</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="LOG-010" open>
+<summary><span class="b b-low">LOW</span><span class="id">LOG-010</span><span class="t">Audit policy and audit trail space</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">The 'argv' policy is off: audit records of executed commands do not include their arguments, so they show that a command ran but not what it did.
+
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> auditconfig -getpolicy; egrep "^(dir|minfree):" /etc/security/audit_control; grep -v "^#" /etc/security/audit_startup 2&gt;/dev/null | grep setpolicy
+</div><pre>audit policies = cnt
+dir:/var/audit
+minfree:20
+/usr/sbin/auditconfig -setpolicy +cnt
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Make the policy persistent by adding it to /etc/security/audit_startup, set minfree in /etc/security/audit_control, then re-read the configuration:</span>
+<code class="l">/usr/sbin/auditconfig -setpolicy +argv</code>
+<code class="l">minfree:20</code>
+<code class="c">auditconfig -setpolicy +argv</code>
+<code class="c">audit -s</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="LOG-011" open>
+<summary><span class="b b-low">LOW</span><span class="id">LOG-011</span><span class="t">inetd logs incoming connections</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">inetd connection tracing is off, so connections to inetd-started services (telnet, ftp, rsh and so on) leave no record of the client address.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> inetadm -p | grep tcp_trace
+</div><pre>tcp_trace=FALSE
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Applies to connections made after the change (messages go to syslog facility daemon.notice):</span>
+<code class="c">inetadm -M tcp_trace=TRUE</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="LOG-008" open>
+<summary><span class="b b-low">LOW</span><span class="id">LOG-008</span><span class="t">Permissions of log and audit files</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Log files with unsafe permissions: /var/audit (world-readable). Writable logs can be tampered with to hide activity; authentication, su, cron and audit logs reveal account names, mistyped passwords and command lines to any local user who can read them.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -ld /var/adm/messages /var/log/syslog /var/log/authlog /var/adm/sulog /var/adm/loginlog /var/adm/wtmpx /var/cron/log /var/audit 2&gt;/dev/null
+</div><pre>-rw-r--r--   1 root     root       29807 Dec  1 17:17 /var/adm/messages
+-rw-------   1 root     root          33 Dec  1 17:08 /var/adm/sulog
+-rw-r--r--   1 adm      adm        39060 Dec  1 17:28 /var/adm/wtmpx
+drwxr-xr-x   2 root     sys          512 Dec  1 17:16 /var/audit
+-rw-------   1 root     root         213 Dec  1 17:16 /var/cron/log
+-rw-------   1 root     sys            0 Jan 11  2013 /var/log/authlog
+-rw-r--r--   1 root     sys            0 Jan 11  2013 /var/log/syslog
+</pre><div class="rc">exit status 2</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><code class="c">chmod go-w &lt;logfile&gt;</code>
+<code class="c">chmod 600 /var/log/authlog /var/adm/sulog /var/adm/loginlog /var/cron/log</code>
+<code class="c">chmod 750 /var/audit</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="LOG-009">
+<summary><span class="b b-pass">PASS</span><span class="id">LOG-009</span><span class="t">cron job logging</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">CRONLOG=YES: every cron job start is recorded in /var/cron/log.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> grep CRONLOG /etc/default/cron
+</div><pre>CRONLOG=YES
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+</section>
+<section class="cat"><h2>Time synchronisation</h2>
+<details class="f" data-s="low" id="TIME-001" open>
+<summary><span class="b b-low">LOW</span><span class="id">TIME-001</span><span class="t">Time synchronisation service</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No NTP or chrony service is online. Clock drift breaks Kerberos, certificate validation and the correlation of log and audit records between systems.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/ntp svc:/network/ntp4 svc:/network/chrony
+</div><pre>svcs: Pattern 'svc:/network/chrony' doesn't match any instances
+disabled       svc:/network/ntp:default
+disabled       svc:/network/ntp4:default
+</pre><div class="rc">exit status 1</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Create /etc/inet/ntp.conf from /etc/inet/ntp.client with your internal time servers, then:</span>
+<code class="c">svcadm enable svc:/network/ntp:default</code>
+</div>
+</div>
+</details>
+</section>
+<section class="cat"><h2>Filesystems and storage</h2>
+<details class="f" data-s="low" id="FS-001" open>
+<summary><span class="b b-low">LOW</span><span class="id">FS-001</span><span class="t">/var is a separate filesystem</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">/var is part of the root filesystem. Runaway logs, audit trails, core files or mail spools can fill / and stop the system.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> df -k / /var
+</div><pre>Filesystem           1024-blocks        Used   Available Capacity  Mounted on
+/dev/dsk/c0d0s0          6526353     4094252     2366838    64%    /
+/dev/dsk/c0d0s0          6526353     4094252     2366838    64%    /
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>On ZFS root, new installations create a separate rpool/ROOT/&lt;be&gt;/var dataset; for an existing boot environment set a quota or reservation instead. Plan a separate /var at the next rebuild.</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="low" id="FS-002" open>
+<summary><span class="b b-low">LOW</span><span class="id">FS-002</span><span class="t">/tmp (tmpfs) has a size limit</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">/tmp is a tmpfs without a size limit. tmpfs is backed by swap, so any user can exhaust virtual memory by filling /tmp and bring the system to a halt.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk '$4 == "tmpfs"' /etc/vfstab
+</div><pre>swap	-	/tmp	tmpfs	-	yes	-
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Edit the /tmp line in /etc/vfstab and add a size option sized for your workload (applies at next boot):</span>
+<code class="l">swap	-	/tmp	tmpfs	-	yes	size=2048m</code>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="FS-003">
+<summary><span class="b b-pass">PASS</span><span class="id">FS-003</span><span class="t">Local filesystems nearly full</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No UFS or ZFS filesystem is at or above 90% capacity.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> { df -k -F ufs; df -k -F zfs; } 2&gt;/dev/null | nawk '$1 != "Filesystem" &amp;&amp; $(NF-1) + 0 &gt;= 90'
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="FS-004">
+<summary><span class="b b-pass">PASS</span><span class="id">FS-004</span><span class="t">ZFS pool health</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">All ZFS pools are healthy.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> zpool status -x
+</div><pre>no pools available
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+</section>
+<section class="cat"><h2>Software and patching</h2>
+<details class="f" data-s="medium" id="PKG-001" open>
+<summary><span class="b b-medium">MEDIUM</span><span class="id">PKG-001</span><span class="t">Installed patch / SRU level</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">The running kernel is at patch level Generic_147148-26. Kernel fixes for Solaris 10 have for years been delivered in the 150400 (SPARC) / 150401 (x86) patch series, so this kernel predates them and is missing a long list of security fixes.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> uname -v
+</div><pre>Generic_147148-26
+</pre><div class="rc">exit status 0</div></div>
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -t /var/sadm/patch | sed -n "1,10p"
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Download the current Recommended patchset from My Oracle Support and apply it to an alternate boot environment with Live Upgrade (lucreate / installpatchset / luactivate), then reboot into it at a maintenance window.</span>
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="PKG-005">
+<summary><span class="b b-pass">PASS</span><span class="id">PKG-005</span><span class="t">Partially installed packages</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No partially installed packages.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> pkginfo -p
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 1</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="PKG-002">
+<summary><span class="b b-pass">PASS</span><span class="id">PKG-002</span><span class="t">Recent patch activity</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Packages or patches were installed within the last 180 days.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> find /var/sadm/patch -prune -mtime +180 -print; ls -ld /var/sadm/patch
+</div><pre>drwxr-xr-x   2 root     root         512 Dec  1 16:38 /var/sadm/patch
+</pre><div class="rc">exit status 0</div></div>
+</div>
+</details>
+<details class="f" data-s="low" id="PKG-003" open>
+<summary><span class="b b-low">LOW</span><span class="id">PKG-003</span><span class="t">Compilers installed</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">A compiler is installed. On production servers a compiler makes it easier for an intruder to build exploits and tools locally.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /usr/bin/gcc /usr/bin/g++ /usr/bin/cc /usr/sfw/bin/gcc /opt/csw/bin/gcc /usr/local/bin/gcc /opt/SUNWspro/bin/cc /opt/solarisstudio*/bin/cc /opt/developerstudio*/bin/cc 2&gt;/dev/null
+</div><pre>-r-xr-xr-x   3 root     bin       106432 Jan 23  2005 /usr/sfw/bin/gcc
+</pre><div class="rc">exit status 2</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>If builds are not done on this host, remove the compiler package or restrict it to a build group:</span>
+<code class="c">chmod 750 &lt;compiler-binary&gt;; chgrp &lt;build-group&gt; &lt;compiler-binary&gt;</code>
+</div>
+</div>
+</details>
+</section>
+<footer>
+<p><strong>How this report was produced.</strong> Every command listed under "Commands run and output" was executed exactly as shown, with standard input closed and under a timeout. Only commands that display state were used; no configuration, service or file on the system was changed, and no network connection was initiated. Commands under "Suggested fix" were <em>not</em> run: they are proposals to review, test and apply through your normal change process.</p>
+<p><code>local_homes</code> in a command stands for the list of home directories from /etc/passwd that are on local storage (directories under NFS or autofs mount points are left out so the automounter is not triggered); <code>local_homes 100</code> limits it to root and accounts with UID 100 or higher. <code>cert_files</code> lists certificate files (*.crt, *.cer, *.cert, *.pem) under /etc outside the bundled CA trust stores and CA bundle files, and <code>cert_info</code> prints one line per certificate using <code>openssl x509 -noout -text</code> and <code>-checkend</code>. Long outputs are truncated in this report. Password hashes and SNMP community strings are never included.</p>
+<p>This report contains account names, network settings and security weaknesses of the host. Treat it as confidential.</p>
+</footer>
+</div>
+<script>
+(function(){
+  var fs=[].slice.call(document.querySelectorAll('details.f')),cur='all',q='';
+  var cats=[].slice.call(document.querySelectorAll('section.cat'));
+  function apply(){
+    fs.forEach(function(d){
+      var s=d.getAttribute('data-s');
+      var ok=cur==='all'||cur===s||(cur==='issue'&&(s==='high'||s==='medium'||s==='low'));
+      if(ok&&q){ok=d.textContent.toLowerCase().indexOf(q)>=0;}
+      d.hidden=!ok;
+    });
+    cats.forEach(function(c){c.hidden=!c.querySelector('details.f:not([hidden])');});
+  }
+  var bs=[].slice.call(document.querySelectorAll('#tools button[data-f]'));
+  bs.forEach(function(b){b.addEventListener('click',function(){
+    cur=b.getAttribute('data-f');bs.forEach(function(x){x.className=x===b?'on':'';});apply();});});
+  document.getElementById('q').addEventListener('input',function(e){q=e.target.value.toLowerCase();apply();});
+  document.getElementById('xp').addEventListener('click',function(){fs.forEach(function(d){d.open=true;});});
+  document.getElementById('cl').addEventListener('click',function(){fs.forEach(function(d){d.open=false;});});
+  window.addEventListener('beforeprint',function(){fs.forEach(function(d){if(!d.hidden){d.open=true;}});});
+})();
+</script>
+</body>
+</html>
