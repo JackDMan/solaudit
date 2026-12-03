@@ -1574,7 +1574,14 @@ else
   else
     cmd "grep -h -i -E '^[[:space:]]*PermitRootLogin[[:space:]]' $SSHD_CFG /etc/ssh/sshd_config.d/*.conf 2>/dev/null"
   fi
-  case "$(awk '{ print tolower($2); exit }' "$O")" in
+  # Built-in default when the keyword is not set (the effective value is only
+  # available to root): OpenSSH uses prohibit-password; the Red Hat builds of
+  # releases 7 and 8 use yes.
+  SSH_PRL_DEF=prohibit-password
+  if [ "$EL" -le 8 ]; then SSH_PRL_DEF=yes; fi
+  s_prl=$(awk '{ print tolower($2); exit }' "$O")
+  if [ -z "$s_prl" ]; then s_prl=$SSH_PRL_DEF; fi
+  case "$s_prl" in
     no) result PASS "root cannot log in over SSH." "" ;;
     without-password|prohibit-password|forced-commands-only)
       result LOW "root can log in over SSH with a key (not with a password). Direct root logins hide which administrator acted; logging in as a named user and using sudo keeps actions attributable." \
@@ -1608,7 +1615,7 @@ $SSH_RESTART" ;;
     awk '{ k = $1; n = split($2, a, ","); for (i = 1; i <= n; i++) {
         v = a[i]; w = ""
         if (k == "ciphers" && v ~ /arcfour|3des|blowfish|cast128|-cbc/) w = v
-        if (k == "macs" && v ~ /md5|-96|ripemd|umac-64/) w = v
+        if (k == "macs" && v ~ /md5|-96|ripemd/) w = v
         if (k == "kexalgorithms" && v ~ /group1-sha1|group14-sha1|group-exchange-sha1/) w = v
         if (k == "hostkeyalgorithms" && v ~ /^ssh-dss/) w = v
         if (w != "") print k ": " w } }' "$O" > "$TMP/l"
@@ -2170,7 +2177,7 @@ $ chmod 700 <directory>"
 fi
 
 begin ESC-004 "$CAT" "polkit: rules that grant privileged actions"
-cmd 'grep -l -E "polkit\.Result\.YES|ResultAny=yes|ResultActive=yes|ResultInactive=yes" /etc/polkit-1/rules.d/*.rules /etc/polkit-1/localauthority/*/*.pkla /var/lib/polkit-1/localauthority/*/*.pkla 2>/dev/null; printf "%s\n" /etc/polkit-1 /etc/polkit-1/rules.d /usr/share/polkit-1/rules.d /usr/share/polkit-1/actions | parents | lsl | risky | grep -v " polkitd "'
+cmd 'grep -l -E "polkit\.Result\.YES|ResultAny=yes|ResultActive=yes|ResultInactive=yes" /etc/polkit-1/rules.d/*.rules /etc/polkit-1/localauthority/*/*.pkla 2>/dev/null; printf "%s\n" /etc/polkit-1 /etc/polkit-1/rules.d /usr/share/polkit-1/rules.d /usr/share/polkit-1/actions | parents | lsl | risky | grep -v " polkitd "'
 if grep -E '^[-d]' "$O" >/dev/null; then
   result HIGH "A polkit rule or action directory can be modified by a non-root user (see output). polkit decides who may perform privileged actions through systemd, NetworkManager, udisks and pkexec; whoever writes its rules can authorise themselves." "$E_FIXOWN"
 elif [ -s "$O" ]; then
@@ -2339,10 +2346,10 @@ $ chmod ug-s <file>"
   if ! have getcap; then
     result SKIP "getcap (package libcap) is not installed, so file capabilities could not be listed." ""
   else
-    cmd "nice -n 19 getcap -r / 2>/dev/null | grep -v -E '^/(proc|sys|var/lib/docker|var/lib/containers)/'" "$DEEP_TIMEOUT"
-    grep -i -E 'cap_(setuid|setgid|dac_override|dac_read_search|sys_admin|sys_ptrace|sys_module|fowner|chown|setfcap|sys_rawio|bpf)|=ep$|[ =]all' "$O" | grep -v -E '^/usr/(bin|sbin|libexec)/(newuidmap|newgidmap|sssd/[a-z0-9_]+)[ =]' > "$TMP/l"
+    cmd "nice -n 19 getcap -r / 2>/dev/null | grep -v -E '^/(proc|sys|snap|var/lib/snapd|var/lib/docker|var/lib/containers)/'" "$DEEP_TIMEOUT"
+    grep -i -E 'cap_(setuid|setgid|dac_override|dac_read_search|sys_admin|sys_ptrace|sys_module|fowner|chown|setfcap|sys_rawio|bpf)| =[eip]+$|[ =]all[ =]' "$O" | grep -v -E '^/usr/(bin|sbin|libexec|lib/snapd)/(newuidmap|newgidmap|snap-confine|sssd/[a-z0-9_]+)[ =]' > "$TMP/l"
     if [ -s "$TMP/l" ]; then
-      result HIGH "$(awk 'END { print NR }' "$TMP/l") file(s) carry a capability that is equivalent to root: $(sed 's/ .*//' "$TMP/l" > "$TMP/l2"; oneline "$TMP/l2"). cap_setuid, cap_dac_override, cap_sys_admin, cap_sys_ptrace, cap_sys_module and their like let the program, and anyone who can make it run code (an interpreter, a debugger, an editor), take over the system. (newuidmap, newgidmap and the SSSD helper programs legitimately carry such capabilities and are left out.)" \
+      result HIGH "$(awk 'END { print NR }' "$TMP/l") file(s) carry a capability that is equivalent to root: $(sed 's/ .*//' "$TMP/l" > "$TMP/l2"; oneline "$TMP/l2"). cap_setuid, cap_dac_override, cap_sys_admin, cap_sys_ptrace, cap_sys_module and their like let the program, and anyone who can make it run code (an interpreter, a debugger, an editor), take over the system. (newuidmap, newgidmap, snap-confine and the SSSD helper programs legitimately carry such capabilities and are left out.)" \
 "Remove the capability unless the program was designed to hold it:
 $ setcap -r <file>"
     elif [ -s "$O" ]; then

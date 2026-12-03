@@ -1,4 +1,4 @@
-# solaudit and rhaudit
+# solaudit, rhaudit and debaudit
 
 Read-only, offline security audits in the spirit of [Lynis](https://github.com/CISOfy/lynis):
 
@@ -6,8 +6,9 @@ Read-only, offline security audits in the spirit of [Lynis](https://github.com/C
 |---|---|---|
 | `solaudit.sh` | Oracle Solaris 10 and 11, illumos | ksh |
 | `rhaudit.sh` | Red Hat Enterprise Linux 7, 8, 9 and 10 and compatible distributions (CentOS, AlmaLinux, Rocky Linux, Oracle Linux) | bash |
+| `debaudit.sh` | Debian 11, 12 and 13 and Ubuntu 20.04, 22.04, 24.04 and 26.04 LTS | bash |
 
-Both follow the same flow, take the same options and write the same kind of report. Most of this page describes `solaudit.sh`; the [Red Hat section](#rhaudit-red-hat-enterprise-linux) lists what differs for `rhaudit.sh`.
+Each is a single self-contained file; copy only the one that matches the host. All three follow the same flow, take the same options and write the same kind of report. Most of this page describes `solaudit.sh`; the [Red Hat section](#rhaudit-red-hat-enterprise-linux) and the [Debian and Ubuntu section](#debaudit-debian-and-ubuntu) list what differs.
 
 ## solaudit
 
@@ -20,7 +21,7 @@ It is a single `ksh` script with no dependencies. It runs around 220 checks, inc
 - a plain summary of what was found
 - a suggested fix
 
-Sample reports: [Solaris 10](sample-solaris10.html), [OpenIndiana](sample-openindiana.html), [AlmaLinux 9](sample-almalinux9.html) and [CentOS 7](sample-centos7.html). Download and open them in a browser.
+Sample reports: [Solaris 10](sample-solaris10.html), [OpenIndiana](sample-openindiana.html), [AlmaLinux 9](sample-almalinux9.html), [CentOS 7](sample-centos7.html), [Ubuntu 24.04](sample-ubuntu2404.html) and [Debian 12](sample-debian12.html). Download and open them in a browser.
 
 ## Safe to run in production
 
@@ -273,6 +274,65 @@ Limits:
 | Red Hat Enterprise Linux itself, Rocky Linux, Oracle Linux | Not yet tested |
 
 On each tested platform a before/after comparison of the filesystem confirmed that the script changed nothing outside its report directory: only the system's own logs changed, and rpm's database files were untouched.
+
+## debaudit: Debian and Ubuntu
+
+`debaudit.sh` is used exactly like the other two:
+
+```sh
+chmod +x debaudit.sh
+mkdir /var/tmp/audit
+./debaudit.sh -o /var/tmp/audit
+```
+
+It runs around 200 checks. A standard run takes about ten seconds.
+
+### Safety on Debian and Ubuntu
+
+- **No `apt`, `apt-get`, `snap` or `pro`.** They write caches and can contact mirrors. Package facts are read with `dpkg-query` and, with `--deep`, `dpkg --verify`, which only read the dpkg database.
+- **`ufw status` is not run,** because it lists firewall rules and that can load the firewall module. ufw is judged from its configuration file, and rules are listed only when the module is already loaded.
+- **Pending updates are read from a file the system wrote earlier** (`/var/lib/update-notifier/updates-available`, Ubuntu only). The script contacts no repository.
+
+### What differs from the Red Hat checks
+
+| Area | Debian and Ubuntu version |
+|---|---|
+| Mandatory access control | AppArmor: enabled in the kernel, profiles in enforce mode, profiles in complain mode, unconfined processes |
+| Accounts and PAM | The `common-auth`, `common-password` layout; yescrypt; `pam_faillock`, which is not enabled by default; `pam_wheel` with the `sudo` group |
+| Support status | Ubuntu LTS standard support and ESM; Debian security support and LTS; `/var/run/reboot-required` |
+| File permissions | Shadow files readable by group `shadow`; apt configuration; changed packaged binaries from `dpkg --verify` |
+| Firewall | ufw, firewalld, nftables or iptables |
+| Services | Debian unit names (`ssh`, `apache2`, `smbd`, `isc-dhcp-server` and so on), inetd, snapd |
+| Software | apt signature settings (`trusted=yes`, `AllowUnauthenticated`), repositories, unattended-upgrades, pending updates |
+| Privilege escalation | The `lxd`, `docker`, `disk` and `staff` groups; installer, preseed and cloud-init leftovers; netplan and Wi-Fi configuration files with passwords; snap and LXD sockets |
+
+Debian makes `/usr/local` writable by group `staff` by design. The write test therefore accepts group `staff`, and membership of that group by a regular account is reported as root-equivalent instead.
+
+### Known vulnerabilities on Debian and Ubuntu
+
+Installed package versions are compared with the first fixed version for the host's release, using `dpkg --compare-versions`. The data comes from the Ubuntu security tracker and the Debian security tracker (as of December 2026). A check appears only on releases the tracker lists as affected.
+
+Covered, kernel: CVE-2021-3493 and GameOver(lay) (Ubuntu OverlayFS), CVE-2021-22555, Sequoia, CVE-2022-0185, Dirty Pipe, CVE-2022-2588, CVE-2022-32250, CVE-2023-0386, CVE-2023-32233, CVE-2024-1086, CVE-2024-36971, CVE-2024-50264, CVE-2024-53141, CVE-2025-21756, CVE-2025-38236, CVE-2025-38352, Copy Fail, Dirty Frag and Fragnesia.
+
+Covered, packages: PwnKit and the polkit bypass, Baron Samedit and three other sudo bugs, Looney Tunables, regreSSHion, the needrestart bugs (CVE-2024-48990 and related), two snap-confine bugs, the libblockdev bug (CVE-2025-6019) and the apport core dump leak (CVE-2025-5054).
+
+Limits:
+
+- Only the standard kernel of the release can be compared: Ubuntu's generic kernel (5.4, 5.15, 6.8 or 7.0) and Debian's own kernel. Ubuntu HWE, AWS, Azure, GCP and low-latency kernels and Debian backports kernels use their own version numbers; their kernel checks are skipped.
+- On Ubuntu 20.04, fixes released after May 2025 exist only in the Ubuntu Pro (ESM) repository. A host without Pro is reported as vulnerable to those, which is accurate.
+- Debian 11 hosts running the 6.1 kernel from `linux-6.1` are not compared.
+
+### Tested on
+
+| Platform | Result |
+|---|---|
+| Ubuntu 22.04 LTS | Tested as root, as a normal user and with `--deep`; an old kernel version was simulated to exercise the vulnerability checks |
+| Ubuntu 24.04 LTS | Tested as root, as a normal user and with `--deep`; weaknesses were planted and confirmed reported |
+| Debian 12 | Tested as root, as a normal user and with `--deep` |
+| Debian 13 | Tested as root, as a normal user and with `--deep` |
+| Ubuntu 20.04 and 26.04, Debian 11 | Not yet tested |
+
+On each tested platform a before/after comparison of the filesystem confirmed that only the system's own logs and journal changed; the dpkg database was untouched.
 
 ## Notes
 

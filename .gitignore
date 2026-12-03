@@ -2,7 +2,9 @@
 vm/
 vm10/
 vmrh/
+vmdeb/
 
 # Reports from real hosts are confidential
 solaudit-*.html
 rhaudit-*.html
+debaudit-*.html
