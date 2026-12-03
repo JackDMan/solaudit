@@ -1,6 +1,17 @@
-# solaudit
+# solaudit and rhaudit
 
-A read-only, offline security audit for Oracle Solaris 10 and 11, in the spirit of [Lynis](https://github.com/CISOfy/lynis).
+Read-only, offline security audits in the spirit of [Lynis](https://github.com/CISOfy/lynis):
+
+| Script | For | Shell |
+|---|---|---|
+| `solaudit.sh` | Oracle Solaris 10 and 11, illumos | ksh |
+| `rhaudit.sh` | Red Hat Enterprise Linux 7, 8, 9 and 10 and compatible distributions (CentOS, AlmaLinux, Rocky Linux, Oracle Linux) | bash |
+
+Both follow the same flow, take the same options and write the same kind of report. Most of this page describes `solaudit.sh`; the [Red Hat section](#rhaudit-red-hat-enterprise-linux) lists what differs for `rhaudit.sh`.
+
+## solaudit
+
+A read-only, offline security audit for Oracle Solaris 10 and 11.
 
 It is a single `ksh` script with no dependencies. It runs around 220 checks, including local privilege escalation paths and known vulnerabilities (CVEs), and writes one self-contained HTML report. For every check the report shows:
 
@@ -9,7 +20,7 @@ It is a single `ksh` script with no dependencies. It runs around 220 checks, inc
 - a plain summary of what was found
 - a suggested fix
 
-Sample reports: [Solaris 10](sample-solaris10.html) and [OpenIndiana](sample-openindiana.html). Download and open them in a browser.
+Sample reports: [Solaris 10](sample-solaris10.html), [OpenIndiana](sample-openindiana.html), [AlmaLinux 9](sample-almalinux9.html) and [CentOS 7](sample-centos7.html). Download and open them in a browser.
 
 ## Safe to run in production
 
@@ -196,9 +207,76 @@ Limits to keep in mind:
 
 The privilege escalation checks were validated by planting each weakness in a test VM and confirming it was reported. On each tested platform a before/after comparison of the filesystem confirmed that the script changed nothing outside its report directory.
 
+## rhaudit: Red Hat Enterprise Linux
+
+`rhaudit.sh` is used exactly like `solaudit.sh`:
+
+```sh
+chmod +x rhaudit.sh
+mkdir /var/tmp/audit
+./rhaudit.sh -o /var/tmp/audit
+```
+
+The options (`-o`, `--deep`, `-t`, `-q`, `-V`, `-h`), exit codes, result levels, hardening index and report layout are the same. A standard run takes about ten seconds; `--deep` takes a minute or two on a small system. It runs around 200 checks.
+
+### Safety on Linux
+
+The rules are the same as for Solaris: nothing is changed, nothing is sent, fixes are text only. Some Linux tools have side effects even when they only display information, so the script avoids them:
+
+- **No `yum`, `dnf` or `subscription-manager`.** They contact repositories and write caches.
+- **rpm runs without root privileges.** Run by root, even a query makes rpm write lock files into its database directory. The script runs every rpm command, including the `--deep` package verification, as user `nobody`.
+- **Firewall rules are only listed when the firewall module is already loaded,** because listing them would otherwise load it.
+- **`modprobe` is only used in dry-run mode** (`-n`).
+- **Python is started with `-B`,** so it cannot write compiled files.
+
+### What is checked
+
+| Area | Examples |
+|---|---|
+| System | Release, support status (for example CentOS 7 and 8 end of life), reboot pending for a newer kernel |
+| Boot and physical access | GRUB password, rescue mode authentication, Ctrl-Alt-Del, kernel command line, Secure Boot |
+| Kernel hardening | ASLR, pointer and dmesg restrictions, ptrace scope, link protections, unprivileged BPF, core dumps, CPU vulnerability mitigations, rarely used modules |
+| SELinux | Mode now and at boot, policy type, unconfined services |
+| Accounts and authentication | Password hashing, pwquality, history, aging, faillock, `su` and sudo settings, PAM, SSSD and LDAP transport security, home directories |
+| File permissions | Critical files; with `--deep`, setuid, world-writable and unowned files, and packaged binaries whose checksum changed |
+| Network | IPv4 and IPv6 kernel parameters, firewalld, nftables or iptables, NFS exports and mounts, SNMP, listening ports |
+| Services | Telnet, FTP, r-services, NIS, rpcbind, Samba, the systemd debug shell and other services a server rarely needs |
+| SSH | Root login, effective settings from `sshd -T`, weak algorithms, host keys, authorized keys |
+| Cryptography and certificates | System crypto policy, certificates, private keys, Kerberos, web server TLS |
+| Logging and auditing | rsyslog and journald, remote logging, auditd, audit rule coverage and retention, AIDE |
+| Time, filesystems, software | chrony, separate filesystems and mount options, last update, package signature checking, repositories |
+| Privilege escalation paths | As for Solaris, plus polkit rules, file capabilities, systemd units and D-Bus services, container sockets, the docker, disk and libvirt groups, kickstart and cloud-init leftovers, credentials in `/etc/fstab` |
+| Known vulnerabilities | See below |
+
+### Known vulnerabilities on Red Hat
+
+Red Hat backports fixes without changing the upstream version number, so the script compares Red Hat's own version-release strings. The running kernel and the sudo, polkit, glibc, openssh-server, bash, dhclient and libblockdev packages are compared with the first fixed build, taken from the Red Hat Security Data API (data as of December 2026).
+
+The comparison is made per minor release, because a host on an older minor release with extended support has its own fixed builds. A build is compared with the fix for its own minor release; a minor release newer than every listed fix is treated as fixed; an older one that never received a fix is reported as such.
+
+Covered: Dirty COW, Stack Clash, the DCCP and PIE kernel bugs, Mutagen Astronomy, the ptrace bug (CVE-2019-13272), Sequoia, the netfilter and nf_tables bugs (CVE-2021-22555, CVE-2022-32250, CVE-2023-32233, CVE-2024-1086), CVE-2022-0185, Dirty Pipe, CVE-2022-2588, the OverlayFS bug (CVE-2023-0386), CVE-2024-36971, CVE-2025-21756, CVE-2025-38352, Copy Fail (CVE-2026-31431), Dirty Frag (CVE-2026-43284), PwnKit, the polkit bypass (CVE-2021-3560), Baron Samedit and four other sudo bugs, Looney Tunables, regreSSHion, Shellshock, the DHCP client bug (CVE-2018-1111) and the libblockdev bug (CVE-2025-6019). Each is checked only on the major releases Red Hat lists as affected.
+
+Limits:
+
+- CentOS Stream, real-time kernels, Oracle's UEK kernel and third-party kernels use different numbering. Their kernel checks are skipped; the package checks still run.
+- AlmaLinux and Rocky Linux normally use the same version-release strings as RHEL. Where a rebuild numbers a package differently the comparison can be wrong.
+- Inside a container the kernel is the host's, there is no systemd, and many checks are skipped. Run the script on the host.
+
+### Tested on
+
+| Platform | Result |
+|---|---|
+| CentOS Linux 7.9 | Tested as root, as a normal user and with `--deep` |
+| AlmaLinux 8.10 | Tested as root, as a normal user and with `--deep` |
+| AlmaLinux 9.9 | Tested as root, as a normal user and with `--deep`; weaknesses were planted and confirmed reported |
+| AlmaLinux 10.3 | Tested as root, as a normal user and with `--deep` |
+| Red Hat Enterprise Linux itself, Rocky Linux, Oracle Linux | Not yet tested |
+
+On each tested platform a before/after comparison of the filesystem confirmed that the script changed nothing outside its report directory: only the system's own logs changed, and rpm's database files were untouched.
+
 ## Notes
 
-- Keep Unix (LF) line endings in `solaudit.sh`. The included `.gitattributes` does this for Git on Windows. If you copy the file by another route and it arrives with CRLF endings, ksh will fail with syntax errors.
+- Keep Unix (LF) line endings in both scripts. The included `.gitattributes` does this for Git on Windows. If you copy the file by another route and it arrives with CRLF endings, the shell will fail with syntax errors.
 - On Solaris 10 the script prefers the tools in `/usr/xpg4/bin` (package `SUNWxcu4`). Without them it still runs but prints a note, as some pattern matches may be less accurate.
 - Suggested fixes are starting points. Test them on a non-production host before applying them.
 
