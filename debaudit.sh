@@ -2093,7 +2093,7 @@ if need_root; then
   else
     cmd 'sudoers_files | while read f; do awk -v f="$f" '\''!/^[ \t]*#/ && NF { print f ": " $0 }'\'' "$f"; done'
     awk -v sh="$E_SHELLS" '{
-      l = $0; sub(/^[^:]*: /, "", l); r = ""
+      l = $0; sub(/^[^:]*: /, "", l); sub(/[ \t]#.*/, "", l); r = ""
       if (l ~ /^[ \t]*Defaults/) {
         if (l ~ /!env_reset/) r = r " [HIGH: the environment is not reset]"
         if (l ~ /!authenticate/) r = r " [HIGH: no password is asked]"

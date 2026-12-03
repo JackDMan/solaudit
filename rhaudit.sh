@@ -3,7 +3,8 @@
 # rhaudit - read-only, offline security audit for Red Hat Enterprise Linux
 #
 # For RHEL 7, 8, 9 and 10 and the distributions built from them (CentOS,
-# AlmaLinux, Rocky Linux, Oracle Linux). It follows the same flow as its
+# AlmaLinux, Rocky Linux, Oracle Linux), for Amazon Linux 2 and 2023, and for
+# SUSE Linux Enterprise Server and openSUSE Leap. It follows the same flow as its
 # Solaris sibling, solaudit: it produces one self-contained HTML report that
 # shows, for every check: the exact command(s) run, their output, a summary of
 # the finding and a suggested fix.
@@ -15,7 +16,7 @@
 #   * The only things written are the report file and a private temporary
 #     directory next to it (removed on exit). Both are created with umask 077.
 #   * Offline. No command that opens a network connection is used: no DNS
-#     lookups, no pings, no yum/dnf, no subscription-manager. Home directories
+#     lookups, no pings, no yum/dnf/zypper, no subscription-manager. Home directories
 #     on NFS/autofs/CIFS mounts are skipped so the automounter is not
 #     triggered. The HTML report loads no external resources.
 #   * No kernel state is changed. Firewall rules are listed only when the
@@ -119,17 +120,33 @@ fi
 if [ -z "$OSDESC" ] && [ -r /etc/redhat-release ]; then OSDESC=$(sed -n '1p' /etc/redhat-release); fi
 if [ -z "$OSDESC" ]; then OSDESC="$OS $KREL"; fi
 # EL = major release of the RHEL family (7, 8, 9, 10); 0 = not a RHEL family system
+# FAM = distribution family: rhel, amzn (Amazon Linux) or suse. Amazon Linux
+# and SUSE take the generic code paths of the RHEL release they are closest
+# to; what differs is decided by FAM.
 EL=0
+FAM=rhel
 case "$OS_ID" in
   rhel|centos|almalinux|rocky|ol|scientific|eurolinux|circle|virtuozzo|cloudlinux)
     EL=${OS_VER%%.*} ;;
+  amzn)
+    FAM=amzn
+    case "$OS_VER" in
+      2) EL=7 ;;
+      20[0-9][0-9]*) EL=9 ;;
+    esac ;;
+  sles|sled|sles_sap|opensuse-leap|sle-micro|sl-micro|sle_hpc)
+    FAM=suse
+    case "$OS_VER" in
+      12*|15*) EL=8 ;;
+      16*) EL=9 ;;
+    esac ;;
 esac
 if ! isnum "$EL"; then EL=0; fi
 if [ "$OS" != "Linux" ] || [ "$EL" -lt 7 ]; then
   if [ "$FORCE_OS" -eq 1 ]; then
     EL=9
   else
-    printf 'This script supports Red Hat Enterprise Linux 7 to 10 and compatible distributions only (found %s).\n' "$OSDESC" >&2
+    printf 'This script supports Red Hat Enterprise Linux 7 to 10 and compatible distributions, Amazon Linux 2 and 2023, and SUSE Linux Enterprise / openSUSE Leap 12, 15 and 16 only (found %s).\n' "$OSDESC" >&2
     exit 1
   fi
 fi
@@ -454,6 +471,13 @@ rpmq() {
 }
 HAVE_RPM=0
 if have rpm && rpmq -q rpm >/dev/null 2>&1; then HAVE_RPM=1; fi
+# Package manager commands for the suggested fixes (never run by the script).
+PKGI="dnf install"; PKGR="dnf remove"; PKGU="dnf upgrade"
+if [ "$EL" -eq 7 ]; then PKGI="yum install"; PKGR="yum remove"; PKGU="yum update"; fi
+if [ "$FAM" = "suse" ]; then PKGI="zypper install"; PKGR="zypper remove"; PKGU="zypper update"; fi
+# SUSE uses the common-* PAM layout and, up to release 15, AppArmor.
+SUSE_AA=0
+if [ "$FAM" = "suse" ] && [ "$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null)" = "Y" ]; then SUSE_AA=1; fi
 # pkg_vr NAME: version-release of an installed package (newest if several)
 pkg_vr() { rpmq -q --qf '%{VERSION}-%{RELEASE}\n' "$1" 2>/dev/null | grep -v 'not installed' | sort -V | tail -1; }
 pkg_has() { [ "$HAVE_RPM" -eq 1 ] && rpmq -q "$1" >/dev/null 2>&1; }
@@ -530,6 +554,38 @@ result INFO "Release information, for reference. The checks below take the code 
 
 begin SYS-002 "$CAT" "Release is under vendor support"
 cmd 'sed -n 1p /etc/redhat-release 2>/dev/null; grep -E "^(ID|VERSION_ID)=" /etc/os-release'
+if [ "$FAM" = "amzn" ]; then
+  case "$OS_VER" in
+    2)
+      result HIGH "Amazon Linux 2 reached its end of support on 30 June 2026. AWS no longer commits to security updates for it, so vulnerabilities found since then may remain open." \
+"Migrate the workload to Amazon Linux 2023 (there is no in-place upgrade; build new instances from an AL2023 image and redeploy)." ;;
+    2023*)
+      result PASS "Amazon Linux 2023 is in standard support until 30 June 2027 and in maintenance until 30 June 2029." "" ;;
+    *)
+      result INFO "The support status of this Amazon Linux release is not in the built-in list. Check the AWS release notes." "" ;;
+  esac
+elif [ "$FAM" = "suse" ]; then
+  case "$OS_ID:$OS_VER" in
+    opensuse-leap:15.*)
+      result HIGH "openSUSE Leap $OS_VER is end of life (Leap 15.5 since 31 December 2024, Leap 15.6 since 30 April 2026). No security updates are published for it, so every vulnerability found since then remains open." \
+"Upgrade to openSUSE Leap 16.0, or migrate to SUSE Linux Enterprise Server, which shares the same packages and is still maintained." ;;
+    opensuse-leap:16*)
+      result PASS "openSUSE Leap $OS_VER is a maintained release." "" ;;
+    *:12.5)
+      result MEDIUM "SUSE Linux Enterprise 12 SP5 left general support on 31 October 2024. Security fixes are only available with a Long Term Service Pack Support (LTSS) subscription, until 31 October 2027; without it this host receives no fixes." \
+"Plan the migration to SUSE Linux Enterprise 15 SP7 or 16, or confirm the LTSS repository is registered and enabled (SUSEConnect --status-text)." ;;
+    *:12*|*:15|*:15.0|*:15.1|*:15.2|*:15.3)
+      result HIGH "This SUSE Linux Enterprise service pack ($OS_VER) is out of support, including Long Term Service Pack Support (15 SP3 LTSS ended on 31 December 2025). It receives no security fixes." \
+"Migrate to the current service pack (zypper migration), which is 15 SP7." ;;
+    *:15.4|*:15.5|*:15.6)
+      result MEDIUM "SUSE Linux Enterprise 15 service pack ${OS_VER#15.} is out of general support. Security fixes are only available with a Long Term Service Pack Support (LTSS) subscription: SP4 until 31 December 2026, SP5 until 31 December 2027, SP6 until 31 December 2028. Without LTSS this host receives no fixes." \
+"Migrate to 15 SP7 (zypper migration), or confirm the LTSS repository is registered and enabled (SUSEConnect --status-text)." ;;
+    *:15.7|*:16*)
+      result PASS "This SUSE Linux Enterprise release ($OS_VER) is in general support." "" ;;
+    *)
+      result INFO "The support status of this SUSE release is not in the built-in list. Check https://www.suse.com/lifecycle/." "" ;;
+  esac
+else
 case "$OS_ID:$EL" in
   centos:7|centos:8)
     if [ "$STREAM" -eq 1 ]; then
@@ -547,6 +603,7 @@ case "$OS_ID:$EL" in
   *)
     result PASS "Major release $EL is within its full or maintenance support period." "" ;;
 esac
+fi
 
 begin SYS-003 "$CAT" "Running kernel is the newest installed kernel"
 cmd 'uname -r; ls -1 /lib/modules 2>/dev/null | sort -V; uptime'
@@ -742,6 +799,55 @@ else
   result INFO "Kernel lockdown is off and unsigned kernel modules can be loaded. This is the default when Secure Boot is not in use; with Secure Boot enabled both are switched on automatically and a root compromise can no longer hide in the kernel as easily." ""
 fi
 
+if [ "$SUSE_AA" -eq 1 ]; then
+# ---------------------------------------------------------------------------
+# AppArmor
+# ---------------------------------------------------------------------------
+CAT="AppArmor"
+
+begin APP-001 "$CAT" "AppArmor status"
+cmd 'cat /sys/module/apparmor/parameters/enabled 2>&1; systemctl is-active apparmor 2>&1; awk "{ print \$NF }" /sys/kernel/security/apparmor/profiles 2>/dev/null | sort | uniq -c'
+x_en=$(sed -n '1p' "$O")
+x_enf=$(awk '$2 == "(enforce)" { print $1 }' "$O")
+if [ -n "$CONTAINER" ]; then
+  result SKIP "AppArmor is controlled by the host; inside a container its state cannot be judged." ""
+elif [ "$x_en" != "Y" ]; then
+  result HIGH "AppArmor is not enabled in the kernel (see output). SUSE ships profiles that confine network-facing services and tools; without AppArmor an exploited service has the full access of its user account." \
+"Install and enable it, then reboot (the kernel parameter is only needed if it was switched off there):
+$ zypper install apparmor-parser apparmor-profiles apparmor-utils
+$ systemctl enable --now apparmor"
+elif [ "$MYUID" != "0" ]; then
+  result PASS "AppArmor is enabled in the kernel. (The list of loaded profiles can only be read by root.)" ""
+elif ! isnum "$x_enf" || [ "$x_enf" -eq 0 ]; then
+  result MEDIUM "AppArmor is enabled but no profile is in enforce mode, so nothing is actually confined." \
+"Load the packaged profiles:
+$ systemctl restart apparmor
+$ aa-status"
+else
+  result PASS "AppArmor is enabled with $x_enf profile(s) in enforce mode." ""
+fi
+
+begin APP-002 "$CAT" "Profiles in complain mode and unconfined processes"
+if [ -n "$CONTAINER" ]; then
+  result SKIP "Not applicable inside a container." ""
+elif need_root; then
+  if have aa-status; then
+    cmd 'aa-status 2>&1 | grep -E "profiles are in complain mode|processes are in complain mode|processes are unconfined but have a profile defined|processes are in kill mode"'
+    x_c=$(awk '/profiles are in complain mode/ { print $1 }' "$O")
+    x_u=$(awk '/unconfined but have a profile defined/ { print $1 }' "$O")
+    if { isnum "$x_u" && [ "$x_u" -gt 0 ]; } || { isnum "$x_c" && [ "$x_c" -gt 0 ]; }; then
+      result LOW "${x_c:-0} profile(s) are in complain mode (violations are logged, not blocked) and ${x_u:-0} running process(es) have a profile but are not confined by it, usually because they were started before the profile was loaded." \
+"Put finished profiles into enforce mode and restart the unconfined services:
+$ aa-enforce /etc/apparmor.d/<profile>
+$ aa-status"
+    else
+      result PASS "No profile is in complain mode and every process that has a profile is confined by it." ""
+    fi
+  else
+    result SKIP "aa-status is not installed, so profile modes could not be listed." ""
+  fi
+fi
+else
 # ---------------------------------------------------------------------------
 # SELinux
 # ---------------------------------------------------------------------------
@@ -796,12 +902,14 @@ $ semanage permissive -d <domain>"
 else
   result PASS "No daemon runs unconfined and no domain is permissive." ""
 fi
+fi
 
 # ===========================================================================
 # ACCOUNTS AND AUTHENTICATION
 # ===========================================================================
 CAT="Accounts and authentication"
 PAM_FILES="/etc/pam.d/system-auth /etc/pam.d/password-auth"
+if [ "$FAM" = "suse" ]; then PAM_FILES="/etc/pam.d/common-auth /etc/pam.d/common-password /etc/pam.d/common-account"; fi
 
 begin AUTH-001 "$CAT" "Accounts with an empty password"
 if need_root; then
@@ -849,9 +957,10 @@ if need_root; then
 fi
 
 begin AUTH-005 "$CAT" "Password hashing algorithm for new passwords"
-cmd "grep -E '^[[:space:]]*ENCRYPT_METHOD' /etc/login.defs; grep -h -E '^[[:space:]]*password[[:space:]].*pam_unix' $PAM_FILES 2>/dev/null; grep -E '^[[:space:]]*crypt_style' /etc/libuser.conf 2>/dev/null"
+cmd "grep -h -E '^[[:space:]]*ENCRYPT_METHOD' /etc/login.defs /usr/etc/login.defs 2>/dev/null; grep -h -E '^[[:space:]]*password[[:space:]].*pam_unix' $PAM_FILES 2>/dev/null; grep -E '^[[:space:]]*crypt_style' /etc/libuser.conf 2>/dev/null"
 a_m=$(awk '$1 == "ENCRYPT_METHOD" { print toupper($2) }' "$O" | sed -n '1p')
-if grep -E 'pam_unix.*(md5|bigcrypt|blowfish)' "$O" >/dev/null || { ! grep -E 'pam_unix.*(sha512|yescrypt|sha256|gost_yescrypt)' "$O" >/dev/null && grep pam_unix "$O" >/dev/null; }; then
+# (On SUSE pam_unix takes the algorithm from login.defs, so its line carries no option.)
+if grep -E 'pam_unix.*(md5|bigcrypt|blowfish)' "$O" >/dev/null || { [ "$FAM" != "suse" ] && ! grep -E 'pam_unix.*(sha512|yescrypt|sha256|gost_yescrypt)' "$O" >/dev/null && grep pam_unix "$O" >/dev/null; }; then
   result HIGH "pam_unix is not told to use a strong hash (no sha512 or yescrypt option on its password line, or an explicit weak one). New passwords are then stored as MD5 or DES crypt, which are cracked quickly once the shadow file leaks." \
 "Select a profile that sets it (RHEL 8+), or add sha512 to the pam_unix password line (RHEL 7: authconfig --passalgo=sha512 --update):
 $ authselect current"
@@ -913,7 +1022,7 @@ Then in /etc/security/pwhistory.conf:
 fi
 
 begin AUTH-009 "$CAT" "Default password aging"
-cmd 'grep -E "^[[:space:]]*PASS_(MAX|MIN|WARN)_(DAYS|AGE)" /etc/login.defs; useradd -D | grep INACTIVE'
+cmd 'grep -h -E "^[[:space:]]*PASS_(MAX|MIN|WARN)_(DAYS|AGE)" /etc/login.defs /usr/etc/login.defs 2>/dev/null; useradd -D | grep INACTIVE'
 a_max=$(awk '$1 == "PASS_MAX_DAYS" { print $2 }' "$O" | sed -n '1p')
 a_min=$(awk '$1 == "PASS_MIN_DAYS" { print $2 }' "$O" | sed -n '1p')
 a_ina=$(sed -n 's/^INACTIVE=//p' "$O" | sed -n '1p')
@@ -996,17 +1105,17 @@ else
 fi
 
 begin AUTH-015 "$CAT" "PAM: always-succeed and host-trust modules"
-cmd 'grep -H -E "pam_permit|pam_rhosts|pam_listfile.*sense=allow" /etc/pam.d/* 2>/dev/null | grep -v -E ":[[:space:]]*#|:(account|session|-session|password)[[:space:]]+(required|optional|sufficient)[[:space:]]+pam_permit|pam_deny" | grep -E ":(auth|-auth)[[:space:]]"'
+cmd 'grep -H -E "pam_rhosts|pam_permit|pam_listfile.*sense=allow" /etc/pam.d/* 2>/dev/null | grep -E ":(auth|-auth)[[:space:]]" | grep -E "pam_rhosts|pam_listfile|(sufficient|success=)[^#]*pam_permit"'
 if [ -s "$O" ]; then
-  result HIGH "An authentication stack contains pam_permit (always succeeds) or pam_rhosts (trusts the client host) - see output. The services concerned can be used without a password." \
-"Remove the line from the PAM file, or the feature that added it (check with 'authselect current')."
+  result HIGH "An authentication stack contains pam_rhosts (trusts the client host) or uses pam_permit as a sufficient step (always succeeds) - see output. The services concerned can be used without a password. (pam_permit as a plain 'required' line, as in the stacks of the account management tools, is not flagged.)" \
+"Remove the line from the PAM file, or the feature that added it (on RHEL 8 and later check with 'authselect current')."
 else
-  result PASS "No PAM authentication stack uses pam_permit or pam_rhosts." ""
+  result PASS "No PAM authentication stack uses pam_rhosts or a sufficient pam_permit." ""
 fi
 
 begin AUTH-016 "$CAT" "Trust files (.rhosts, .netrc, .shosts, hosts.equiv)"
 if need_root; then
-  cmd 'ls -l /etc/hosts.equiv /etc/shosts.equiv 2>/dev/null; local_homes | while read d; do ls -l "$d/.rhosts" "$d/.shosts" "$d/.netrc" 2>/dev/null; done'
+  cmd 'for f in /etc/hosts.equiv /etc/shosts.equiv; do [ -f $f ] && grep -v -E "^[[:space:]]*(#|$)" $f >/dev/null && ls -l $f; done; local_homes | while read d; do ls -l "$d/.rhosts" "$d/.shosts" "$d/.netrc" 2>/dev/null; done'
   if [ -s "$O" ]; then
     result MEDIUM "$(olines) trust or stored-password file(s) exist (see output). .rhosts/.shosts and hosts.equiv allow logins without a password from other hosts; .netrc stores FTP and HTTP passwords in clear text." \
 "Remove the files after confirming nothing depends on them:
@@ -1050,6 +1159,24 @@ if need_root; then
 Remove NOPASSWD from rules that do not need it."
   else
     result PASS "No password-less sudo rules; use_pty and a sudo log are configured." ""
+  fi
+fi
+
+begin AUTH-030 "$CAT" "sudo: rule that covers every user"
+if need_root; then
+  cmd 'sudoers_files | while read f; do grep -H -E "^[[:space:]]*ALL[[:space:]]+ALL[[:space:]]*=|^[[:space:]]*Defaults[[:space:]]+(targetpw|rootpw)" "$f"; done'
+  if ! grep -E ':[[:space:]]*ALL[[:space:]]+ALL[[:space:]]*=' "$O" >/dev/null; then
+    result PASS "No sudo rule applies to every user (no 'ALL ALL=' line)." ""
+  elif grep -E 'Defaults[[:space:]]+(targetpw|rootpw)' "$O" >/dev/null; then
+    result LOW "sudoers lets every user run any command, protected only by asking for the target user's (root's) password ('Defaults targetpw' with 'ALL ALL=(ALL) ALL'; this is the SUSE default). sudo then works like su: the root password must be shared among administrators, and anyone who learns it has full access from any account." \
+"Give named administrators their own rule (or put them in a group with one), then remove the two default lines with visudo:
++ %wheel ALL=(ALL) ALL
+and delete:
++ Defaults targetpw
++ ALL ALL=(ALL) ALL"
+  else
+    result HIGH "sudoers contains a rule for every user ('ALL ALL=...') and does not ask for the target user's password, so every account on the system, including service and application accounts, can become root with its own password." \
+"Remove the 'ALL ALL=' line with visudo and grant sudo to named administrators or an administrators' group only."
   fi
 fi
 
@@ -1190,7 +1317,7 @@ cmd 'stat -L -c "%A %U %G %n" /etc/passwd /etc/group /etc/shadow /etc/gshadow /e
 awk '{
   bad = ""
   if (substr($1,6,1) == "w" || substr($1,9,1) == "w") bad = "writable by group/others"
-  if ($NF ~ /shadow|opasswd/ && substr($1,5,6) != "------") bad = "accessible to group/others"
+  if ($NF ~ /shadow|opasswd/ && (substr($1,8,3) != "---" || substr($1,6,1) == "w" || (substr($1,5,3) != "---" && $3 != "shadow"))) bad = "accessible to group/others"
   if ($NF ~ /sudoers$|sshd_config$/ && substr($1,8,3) != "---") bad = (bad == "" ? "" : bad ", ") "readable by others"
   if ($2 != "root") bad = (bad == "" ? "" : bad ", ") "not owned by root"
   if (bad != "") print $NF " (" bad ")"
@@ -1352,7 +1479,7 @@ else
       result PASS "A packet filter rule set is loaded ($n_fw). Review it in the output: confirm the input policy is drop/reject and only required ports are open." "" ;;
     *)
       result MEDIUM "No host firewall is active: firewalld is not running and no nftables or iptables rules are loaded. Every listening service is reachable from every network the host is attached to, and nothing limits the damage if perimeter filtering fails." \
-"$ dnf install firewalld
+"$ $PKGI firewalld
 $ systemctl enable --now firewalld
 $ firewall-cmd --list-all" ;;
   esac
@@ -1452,7 +1579,7 @@ svc_check SVC-010 "nfs-server.service" "NFS server" LOW "Confirm this host is me
 svc_check SVC-011 "smb.service nmb.service" "Samba" LOW "SMB servers are a frequent attack target; confirm it is needed and restricted to the networks that use it."
 svc_check SVC-012 "snmpd.service" "SNMP agent" LOW "SNMP exposes detailed system information; confirm it is needed and uses SNMPv3."
 svc_check SVC-013 "named.service dhcpd.service dnsmasq.service squid.service" "DNS, DHCP and proxy servers" LOW "Infrastructure services should run only on the hosts designated for them."
-svc_check SVC-014 "httpd.service nginx.service" "Web server" LOW "A web server is running or enabled. Confirm it is intended on this host, patched, and restricted by the firewall."
+svc_check SVC-014 "httpd.service apache2.service nginx.service" "Web server" LOW "A web server is running or enabled. Confirm it is intended on this host, patched, and restricted by the firewall."
 svc_check SVC-015 "dovecot.service cyrus-imapd.service" "IMAP / POP3 server" LOW "Mail access services should run only on designated mail servers."
 svc_check SVC-016 "autofs.service" "Automounter (autofs)" LOW "The automounter mounts remote filesystems on demand; if it is not used, disabling it removes a way to attach untrusted storage."
 svc_check SVC-017 "bluetooth.service" "Bluetooth" LOW "Bluetooth has no use on a server and adds a radio attack surface."
@@ -1468,7 +1595,7 @@ if [ "$HAVE_RPM" -eq 1 ]; then
   cmd 'rpmq -q telnet-server rsh-server ypserv tftp-server talk-server xinetd rsh ypbind talk 2>/dev/null | grep -v "not installed"'
   if [ -s "$O" ]; then
     result LOW "Packages for obsolete, unencrypted services are installed: $(oneline "$O"). Even while disabled they can be switched on by mistake or by an intruder, and their client programs invite sending passwords in clear text." \
-"$ dnf remove <package>"
+"$ $PKGR <package>"
   else
     result PASS "None of the legacy telnet, rsh, NIS, tftp, talk or xinetd packages are installed." ""
   fi
@@ -1730,7 +1857,7 @@ if have openssl; then OPENSSL=openssl; fi
 # Certificate files under /etc, leaving out the bundled CA trust stores.
 cert_files() {
   find /etc -xdev -type f \( -name '*.crt' -o -name '*.cer' -o -name '*.cert' -o -name '*.pem' \) -print 2>/dev/null |
-    grep -v -E '^/etc/(pki/ca-trust|pki/java|pki/nssdb|pki/entitlement|pki/product|pki/product-default|pki/consumer|ssl/certs|rhsm/ca|ca-certificates|insights-client|pki/tls/certs/ca-bundle|pki/tls/cert\.pem|pki/fwupd|pki/rpm-gpg)|ca-bundle|cacert|/dhparam' |
+    grep -v -E '^/etc/(pki/ca-trust|pki/trust|ssl/ca-bundle|pki/java|pki/nssdb|pki/entitlement|pki/product|pki/product-default|pki/consumer|ssl/certs|rhsm/ca|ca-certificates|insights-client|pki/tls/certs/ca-bundle|pki/tls/cert\.pem|pki/fwupd|pki/rpm-gpg)|ca-bundle|cacert|/dhparam' |
     sed -n '1,300p'
 }
 # One line per certificate: file, signature algorithm, key type and size, expiry.
@@ -1823,7 +1950,7 @@ if [ "$HAVE_SD" -eq 1 ]; then
     result PASS "rsyslog is not running, but the systemd journal is and keeps its data on disk (/var/log/journal)." ""
   else
     result MEDIUM "rsyslog is not running and the systemd journal is not persistent, so log messages are kept only in memory and are lost at reboot. After an incident there is nothing to examine." \
-"$ dnf install rsyslog; systemctl enable --now rsyslog
+"$ $PKGI rsyslog; systemctl enable --now rsyslog
 or make the journal persistent, in /etc/systemd/journald.conf:
 + Storage=persistent"
   fi
@@ -1861,7 +1988,7 @@ elif [ "$HAVE_SD" -eq 1 ]; then
   l_e=$(sed -n '1p' "$O"); l_a=$(sed -n '2p' "$O")
   if [ "$l_a" != "active" ]; then
     result HIGH "The audit daemon is not running (enabled: $l_e, active: $l_a). There is no record of who ran privileged commands, changed accounts or was denied access, so an intrusion cannot be reconstructed." \
-"$ dnf install audit
+"$ $PKGI audit
 $ systemctl enable --now auditd"
   elif ! grep 'audit=1' "$O" >/dev/null; then
     result LOW "auditd is running, but the kernel was not booted with audit=1, so processes that start before auditd are never audited." \
@@ -1922,16 +2049,16 @@ elif [ "$MYUID" = "0" ]; then
 fi
 
 begin LOG-007 "$CAT" "File integrity monitoring (AIDE)"
-cmd 'ls -l /usr/sbin/aide /var/lib/aide/aide.db.gz /var/lib/aide/aide.db 2>&1 | grep -v "No such"; grep -r -l aide /etc/cron.d /etc/cron.daily /etc/cron.weekly /etc/crontab /var/spool/cron 2>/dev/null; systemctl is-enabled aidecheck.timer 2>/dev/null'
-if ! grep '/usr/sbin/aide' "$O" >/dev/null; then
+cmd 'ls -l /usr/sbin/aide /usr/bin/aide /var/lib/aide/aide.db.gz /var/lib/aide/aide.db 2>&1 | grep -v "No such"; grep -r -l aide /etc/cron.d /etc/cron.daily /etc/cron.weekly /etc/crontab /var/spool/cron 2>/dev/null; systemctl is-enabled aidecheck.timer 2>/dev/null'
+if ! grep -E '/usr/s?bin/aide' "$O" >/dev/null; then
   result LOW "AIDE is not installed. Without a file integrity tool, a replaced system binary or changed configuration file is only noticed by accident." \
-"$ dnf install aide
+"$ $PKGI aide
 $ aide --init && mv /var/lib/aide/aide.db.new.gz /var/lib/aide/aide.db.gz
 Then schedule a regular 'aide --check' from cron or a systemd timer."
 elif ! grep 'aide.db' "$O" >/dev/null; then
   result LOW "AIDE is installed but its database has not been initialised, so it cannot detect changes." \
 "$ aide --init && mv /var/lib/aide/aide.db.new.gz /var/lib/aide/aide.db.gz"
-elif ! grep -E '^/|^enabled' "$O" | grep -v -E 'aide\.db|/usr/sbin/aide' | grep . >/dev/null; then
+elif ! grep -E '^/|^enabled' "$O" | grep -v -E 'aide\.db|/usr/s?bin/aide' | grep . >/dev/null; then
   result LOW "AIDE is installed and initialised, but no cron job or timer runs the check regularly." \
 "Add to root's crontab:
 + 0 5 * * * /usr/sbin/aide --check"
@@ -1963,7 +2090,7 @@ elif [ "$HAVE_SD" -eq 1 ]; then
   cmd 'systemctl is-active chronyd ntpd systemd-timesyncd 2>&1; grep -h -E "^[[:space:]]*(server|pool|peer|sourcedir)[[:space:]]" /etc/chrony.conf /etc/chrony.d/*.conf /etc/ntp.conf 2>/dev/null'
   if ! sed -n '1,3p' "$O" | grep '^active' >/dev/null; then
     result MEDIUM "No time synchronisation service is running (chronyd, ntpd or systemd-timesyncd). Clocks drift; log timestamps then cannot be correlated between systems, and Kerberos and certificate validation fail once the error grows." \
-"$ dnf install chrony
+"$ $PKGI chrony
 $ systemctl enable --now chronyd"
   elif ! grep -E '^[[:space:]]*(server|pool|peer|sourcedir)' "$O" >/dev/null; then
     result LOW "A time service is running but no time source (server or pool line) is configured in its files; it may rely on sources handed out by DHCP." \
@@ -2050,8 +2177,8 @@ else
 fi
 
 begin PKG-002 "$CAT" "Package signature checking"
-cmd 'grep -H -E "^[[:space:]]*(gpgcheck|repo_gpgcheck|localpkg_gpgcheck)[[:space:]]*=" /etc/yum.conf /etc/dnf/dnf.conf 2>/dev/null; awk '\''FNR == 1 { id = "" } /^\[/ { id = $0; en[FILENAME id] = 1 } /^[[:space:]]*enabled[[:space:]]*=[[:space:]]*0/ { en[FILENAME id] = 0 } /^[[:space:]]*gpgcheck[[:space:]]*=[[:space:]]*0/ { bad[FILENAME id] = 1 } END { for (k in bad) if (en[k]) print "gpgcheck=0 in enabled repository: " k }'\'' /etc/yum.repos.d/*.repo 2>/dev/null'
-if grep -E '^/etc/(yum\.conf|dnf/dnf\.conf):[[:space:]]*gpgcheck[[:space:]]*=[[:space:]]*0|gpgcheck=0 in enabled' "$O" >/dev/null; then
+cmd 'grep -H -E "^[[:space:]]*(gpgcheck|repo_gpgcheck|localpkg_gpgcheck|pkg_gpgcheck)[[:space:]]*=" /etc/yum.conf /etc/dnf/dnf.conf /etc/zypp/zypp.conf 2>/dev/null; awk '\''FNR == 1 { id = "" } /^\[/ { id = $0; en[FILENAME id] = 1 } /^[[:space:]]*enabled[[:space:]]*=[[:space:]]*0/ { en[FILENAME id] = 0 } /^[[:space:]]*gpgcheck[[:space:]]*=[[:space:]]*(0|no|off)/ { bad[FILENAME id] = 1 } END { for (k in bad) if (en[k]) print "gpgcheck=0 in enabled repository: " k }'\'' $(ls /etc/yum.repos.d/*.repo /etc/zypp/repos.d/*.repo 2>/dev/null) 2>/dev/null'
+if grep -E '^/etc/(yum\.conf|dnf/dnf\.conf|zypp/zypp\.conf):[[:space:]]*(pkg_)?gpgcheck[[:space:]]*=[[:space:]]*(0|no|off)|gpgcheck=0 in enabled' "$O" >/dev/null; then
   result HIGH "Signature checking is switched off globally or for an enabled repository (see output). Packages from that source are installed as root without proof of origin; anyone who can tamper with the repository or the connection to it can run code on this host." \
 "Set gpgcheck=1 in /etc/dnf/dnf.conf (or /etc/yum.conf) and in the repository file, and import the vendor's key:
 + gpgcheck=1"
@@ -2060,8 +2187,8 @@ else
 fi
 
 begin PKG-003 "$CAT" "Configured package repositories"
-cmd 'awk '\''/^\[/ { id = $0 } /^[[:space:]]*(baseurl|mirrorlist|metalink)[[:space:]]*=/ { u[FILENAME " " id] = $0 } /^[[:space:]]*enabled[[:space:]]*=[[:space:]]*0/ { off[FILENAME " " id] = 1 } END { for (k in u) if (!(k in off)) print k " " u[k] }'\'' /etc/yum.repos.d/*.repo 2>/dev/null | sed "s,/etc/yum.repos.d/,," | sort'
-if grep -E '=[[:space:]]*(http|ftp)://' "$O" >/dev/null; then
+cmd 'awk '\''/^\[/ { id = $0 } /^[[:space:]]*(baseurl|mirrorlist|metalink)[[:space:]]*=/ { u[FILENAME " " id] = $0 } /^[[:space:]]*enabled[[:space:]]*=[[:space:]]*0/ { off[FILENAME " " id] = 1 } END { for (k in u) if (!(k in off)) print k " " u[k] }'\'' $(ls /etc/yum.repos.d/*.repo /etc/zypp/repos.d/*.repo 2>/dev/null) 2>/dev/null | sed -e "s,/etc/yum.repos.d/,," -e "s,/etc/zypp/repos.d/,," | sort'
+if [ "$FAM" != "suse" ] && grep -E '=[[:space:]]*(http|ftp)://' "$O" >/dev/null; then
   result LOW "An enabled repository is fetched over plain HTTP or FTP (see output). Package signatures still protect the packages, but the metadata can be withheld or replayed so the host never learns about security updates." \
 "Change the repository URL to https:// where the provider offers it."
 else
@@ -2070,7 +2197,7 @@ fi
 
 begin PKG-004 "$CAT" "Automatic security updates"
 if [ "$HAVE_SD" -eq 1 ]; then
-  cmd 'systemctl is-enabled dnf-automatic.timer dnf-automatic-install.timer dnf5-automatic.timer yum-cron.service 2>&1; grep -H -E "^[[:space:]]*(upgrade_type|apply_updates)" /etc/dnf/automatic.conf /etc/yum/yum-cron.conf 2>/dev/null'
+  cmd 'systemctl is-enabled dnf-automatic.timer dnf-automatic-install.timer dnf5-automatic.timer yum-cron.service os-update.timer transactional-update.timer 2>&1; grep -H -E "^[[:space:]]*(upgrade_type|apply_updates)" /etc/dnf/automatic.conf /etc/yum/yum-cron.conf 2>/dev/null'
   if grep -E '^enabled' "$O" >/dev/null; then
     result PASS "An automatic update timer is enabled (see its settings in the output)." ""
   else
@@ -2085,7 +2212,7 @@ cmd 'ls -l /usr/bin/gcc /usr/bin/cc /usr/bin/g++ /usr/bin/clang /usr/bin/rustc /
 if [ -s "$O" ]; then
   result LOW "A compiler is installed. On a production server they make it easier for an intruder to build exploits and tools locally." \
 "Remove them where software is not built on this host:
-$ dnf remove gcc gcc-c++ make"
+$ $PKGR gcc gcc-c++ make"
 else
   result PASS "No compiler found in the standard location." ""
 fi
@@ -2109,7 +2236,7 @@ if need_root; then
   else
     cmd 'sudoers_files | while read f; do awk -v f="$f" '\''!/^[ \t]*#/ && NF { print f ": " $0 }'\'' "$f"; done'
     awk -v sh="$E_SHELLS" '{
-      l = $0; sub(/^[^:]*: /, "", l); r = ""
+      l = $0; sub(/^[^:]*: /, "", l); sub(/[ \t]#.*/, "", l); r = ""
       if (l ~ /^[ \t]*Defaults/) {
         if (l ~ /!env_reset/) r = r " [HIGH: the environment is not reset]"
         if (l ~ /!authenticate/) r = r " [HIGH: no password is asked]"
@@ -2197,7 +2324,7 @@ if need_root; then
   fi
 fi
 
-E_CRON='cat /etc/crontab /etc/anacrontab /etc/cron.d/* /var/spool/cron/root 2>/dev/null | grep -v -E "^[[:space:]]*(#|$)"'
+E_CRON='cat /etc/crontab /etc/anacrontab /etc/cron.d/* /var/spool/cron/root /var/spool/cron/tabs/root 2>/dev/null | grep -v -E "^[[:space:]]*(#|$)"'
 begin ESC-030 "$CAT" "Files and directories used by root's scheduled jobs"
 if need_root; then
   cmd "( $E_CRON; ls -d /etc/cron.hourly/* /etc/cron.daily/* /etc/cron.weekly/* /etc/cron.monthly/* /etc/cron.d/* 2>/dev/null ) | abspaths | parents | lsl | risky"
@@ -2455,7 +2582,7 @@ $ chmod 600 <file>"
 fi
 
 begin ESC-092 "$CAT" "Installation files that contain password hashes"
-cmd 'for f in /root/anaconda-ks.cfg /root/original-ks.cfg /root/initial-setup-ks.cfg /root/ks.cfg /tmp/ks.cfg /var/log/anaconda/ks-script*.log /root/cloud-init*.cfg /etc/cloud/cloud.cfg.d/*.cfg /var/lib/cloud/instance/user-data.txt; do [ -f "$f" ] && grep -c -i -E "^[[:space:]]*(rootpw|user .*--password|bootloader .*--password)|passwd:|password:|chpasswd" "$f" /dev/null; done 2>/dev/null | grep -v ":0$"'
+cmd 'for f in /root/anaconda-ks.cfg /root/original-ks.cfg /root/initial-setup-ks.cfg /root/ks.cfg /tmp/ks.cfg /var/log/anaconda/ks-script*.log /root/autoinst.xml /root/autoyast.xml /var/adm/autoinstall/cache/*.xml /root/cloud-init*.cfg /etc/cloud/cloud.cfg.d/*.cfg /var/lib/cloud/instance/user-data.txt; do [ -f "$f" ] && grep -c -i -E "^[[:space:]]*(rootpw|user .*--password|bootloader .*--password)|passwd:|password:|chpasswd|<user_password" "$f" /dev/null; done 2>/dev/null | grep -v ":0$"'
 if [ -s "$O" ]; then
   sed 's/:[0-9]*$//' "$O" > "$TMP/l2"
   cmd "ls -l $(tr '\012' ' ' < "$TMP/l2")"
@@ -2611,6 +2738,7 @@ case "$KREL" in *.rt[0-9]*|*uek*|*.elrepo*|*+*) V_KOK=0 ;; esac
 case "$V_KVR" in *.el[0-9]*) ;; *) V_KOK=0 ;; esac
 if [ "$STREAM" -eq 1 ]; then V_KOK=0; fi
 
+if [ "$FAM" = "rhel" ]; then
 begin CVE-LEVEL "$CAT" "Kernel build and minor release"
 cmd 'uname -r; cat /etc/redhat-release 2>/dev/null'
 if [ -n "$CONTAINER" ]; then
@@ -2632,7 +2760,7 @@ else
         result PASS "The running kernel $V_KVR is at or beyond the newest build in the built-in list for release $v_lm ($v_last). $V_NOTE" ""
       else
         result LOW "The running kernel is $V_KVR; the newest build in the built-in list for release $v_lm is $v_last. Kernel errata are published every few weeks and most contain security fixes. $V_NOTE" \
-"$ dnf upgrade kernel
+"$ $PKGU kernel
 then reboot at a maintenance window."
       fi ;;
     *)
@@ -2641,6 +2769,7 @@ then reboot at a maintenance window."
 $ dnf upgrade
 If the host is deliberately held on this minor release, confirm the EUS repository is enabled (subscription-manager release --show)." ;;
   esac
+fi
 fi
 
 # cve ID PACKAGE SEVERITY MINVR "FIXES" "TITLE" "TEXT"
@@ -2656,7 +2785,7 @@ cve() {
     c_vr=$V_KVR; c_kind=tag
     if [ "$EL" -eq 7 ]; then c_kind=kernel7; fi
     c_what="The running kernel is $c_vr"
-    c_how="$ dnf upgrade kernel
+    c_how="$ $PKGU kernel
 then reboot into the new kernel."
   else
     if [ "$HAVE_RPM" -eq 0 ]; then
@@ -2671,7 +2800,7 @@ then reboot into the new kernel."
     fi
     c_kind=tag
     c_what="Installed is $c_pkg-$c_vr"
-    c_how="$ dnf upgrade $c_pkg"
+    c_how="$ $PKGU $c_pkg"
   fi
   c_res=$(vr_eval "$c_vr" "$c_kind" "$c_min" "$c_fix")
   case "$c_res" in
@@ -2682,7 +2811,7 @@ then reboot into the new kernel."
 }
 
 K8="4.18.0"; K9="5.14.0"; K10="6.12.0"; K7="3.10.0"
-if [ "$EL" -eq 7 ]; then
+if [ "$FAM" = "rhel" ] && [ "$EL" -eq 7 ]; then
   cve CVE-2016-5195 kernel HIGH "" "$K7-327.36.3.el7" "Dirty COW kernel local root (CVE-2016-5195)" "A race in the kernel's copy-on-write handling lets any local user write to read-only files, including setuid programs and /etc/passwd. Reliable public exploits exist and it has been used in real attacks."
   cve CVE-2017-6074 kernel HIGH "" "$K7-514.6.2.el7 $K7-327.49.2.el7" "DCCP double free, kernel local root (CVE-2017-6074)" "A double free in the DCCP protocol module gives a local user root; a public exploit exists. The module loads on demand unless it is disabled (see KRNL-022)."
   cve CVE-2017-1000364 kernel HIGH "" "$K7-514.21.2.el7 $K7-327.55.2.el7" "Stack Clash, kernel side (CVE-2017-1000364)" "The stack guard page can be jumped over, so a local user can make a setuid program's stack collide with other memory and gain root. Public exploits exist."
@@ -2705,7 +2834,7 @@ if [ "$EL" -eq 7 ]; then
   cve CVE-2018-1111 dhclient HIGH "" "4.2.5-68.el7_5.1 4.2.5-42.el7_2.1 4.2.5-47.el7_3.1 4.2.5-58.el7_4.4" "DHCP client script command injection (CVE-2018-1111)" "The NetworkManager script shipped with the DHCP client runs commands contained in a malicious DHCP reply as root. Anyone on the same network segment can exploit it against a host that uses DHCP; a public exploit exists."
   cve CVE-2025-6019 libblockdev MEDIUM "" "2.18-5.el7_9.1" "libblockdev / udisks local root (CVE-2025-6019)" "A user with an active console session can become root through the disk management service. On Red Hat systems remote (SSH) users do not have that status by default, so this is a console-user-to-root flaw. Public exploit code exists."
 fi
-if [ "$EL" -eq 8 ]; then
+if [ "$FAM" = "rhel" ] && [ "$EL" -eq 8 ]; then
   cve CVE-2019-13272 kernel HIGH "" "$K8-80.7.2.el8_0" "ptrace credential handling, kernel local root (CVE-2019-13272)" "The kernel records the wrong credentials when a process asks its parent to trace it, which lets a local user take over a setuid program and become root. Public exploits exist."
   cve CVE-2021-33909 kernel HIGH "" "$K8-305.10.2.el8_4 $K8-147.51.2.el8_1 $K8-193.60.2.el8_2" "Sequoia, kernel local root (CVE-2021-33909)" "A size conversion error in the kernel's filesystem layer lets a local user who creates a very deep directory tree write outside a kernel buffer and become root. A public exploit exists."
   cve CVE-2021-22555 kernel HIGH "" "$K8-305.12.1.el8_4 $K8-147.52.1.el8_1 $K8-193.64.1.el8_2" "netfilter out-of-bounds write, kernel local root (CVE-2021-22555)" "A heap out-of-bounds write in netfilter gives root to a local user who can create user and network namespaces. A public exploit exists and it is used in real attacks."
@@ -2730,7 +2859,7 @@ if [ "$EL" -eq 8 ]; then
   cve CVE-2023-4911 glibc HIGH "2.28-164" "2.28-225.el8_8.6 2.28-189.6.el8_6" "Looney Tunables, glibc local root (CVE-2023-4911)" "A buffer overflow in the dynamic loader's handling of the GLIBC_TUNABLES variable lets any local user become root through any setuid program. Public exploits exist and it is used in real attacks."
   cve CVE-2025-6019 libblockdev MEDIUM "" "2.28-7.el8_10 2.19-13.el8_2 2.24-6.el8_4 2.24-9.el8_6 2.28-3.el8_8" "libblockdev / udisks local root (CVE-2025-6019)" "A user with an active console session can become root through the disk management service. On Red Hat systems remote (SSH) users do not have that status by default, so this is a console-user-to-root flaw. Public exploit code exists."
 fi
-if [ "$EL" -eq 9 ]; then
+if [ "$FAM" = "rhel" ] && [ "$EL" -eq 9 ]; then
   cve CVE-2022-32250 kernel HIGH "" "$K9-70.17.1.el9_0" "nf_tables use-after-free, kernel local root (CVE-2022-32250)" "A use-after-free in nf_tables gives root to a local user who can create user and network namespaces. A public exploit exists."
   cve CVE-2023-0386 kernel HIGH "" "$K9-162.23.1.el9_1 $K9-70.53.1.el9_0" "OverlayFS setuid copy-up, kernel local root (CVE-2023-0386)" "OverlayFS copies a setuid file from a user-controlled filesystem without resetting its owner, so a local user who can create a user namespace obtains a setuid-root program. A public exploit exists and it is used in real attacks."
   cve CVE-2023-32233 kernel HIGH "" "$K9-284.18.1.el9_2 $K9-70.58.1.el9_0" "nf_tables anonymous sets, kernel local root (CVE-2023-32233)" "A use-after-free in nf_tables batch processing gives root to a local user who can create a user namespace. A public exploit exists."
@@ -2746,13 +2875,163 @@ if [ "$EL" -eq 9 ]; then
   cve CVE-2024-6387 openssh-server HIGH "" "8.7p1-38.el9_4.1 8.7p1-12.el9_0.1 8.7p1-30.el9_2.4" "regreSSHion, OpenSSH remote code execution (CVE-2024-6387)" "A race in sshd's login timeout handler can give an unauthenticated network attacker code execution as root. Exploitation takes many hours of connection attempts and has been shown mainly on 32-bit systems, but the flaw is reachable before login from anywhere that can reach the SSH port."
   cve CVE-2025-6019 libblockdev MEDIUM "" "2.28-14.el9_6 2.25-12.el9_0 2.28-5.el9_2 2.28-11.el9_4" "libblockdev / udisks local root (CVE-2025-6019)" "A user with an active console session can become root through the disk management service. On Red Hat systems remote (SSH) users do not have that status by default, so this is a console-user-to-root flaw. Public exploit code exists."
 fi
-if [ "$EL" -eq 10 ]; then
+if [ "$FAM" = "rhel" ] && [ "$EL" -eq 10 ]; then
   cve CVE-2025-21756 kernel HIGH "" "$K10-55.13.1.el10_0" "vsock use-after-free, kernel local root (CVE-2025-21756)" "A use-after-free in the virtual machine socket (vsock) code gives a local user root. A public exploit exists."
   cve CVE-2025-38352 kernel MEDIUM "" "$K10-55.32.1.el10_0" "posix-cpu-timers race (CVE-2025-38352)" "A race in the kernel's CPU timer handling that has been exploited in real attacks."
   cve CVE-2026-31431 kernel HIGH "" "$K10-124.55.1.el10_1 $K10-211.7.3.el10_2 $K10-55.71.1.el10_0" "Copy Fail, kernel local root (CVE-2026-31431)" "The kernel's crypto socket interface (AF_ALG, algif_aead) overwrites cached file contents during an in-place operation, which lets a local user alter files they can only read and become root. A public exploit exists and it is on the CISA list of exploited vulnerabilities."
   cve CVE-2026-43284 kernel HIGH "" "$K10-124.56.1.el10_1 $K10-211.7.3.el10_2 $K10-55.73.1.el10_0" "Dirty Frag, kernel local root (CVE-2026-43284)" "IPsec (ESP) decryption in place on shared memory pages overwrites cached file contents, which lets a local user alter files they can only read and become root. A public exploit exists."
   cve CVE-2025-32463 sudo HIGH "" "1.9.15-8.p5.el10_0.2" "sudo chroot option local root (CVE-2025-32463)" "sudo's --chroot option loads a name service configuration from a directory the user controls, which lets any local user load code as root with no sudo rule needed. A public exploit exists and it is on the CISA list of exploited vulnerabilities. The same update fixes CVE-2025-32462."
   cve CVE-2025-6019 libblockdev MEDIUM "" "3.2.0-4.el10_0" "libblockdev / udisks local root (CVE-2025-6019)" "A user with an active console session can become root through the disk management service. On Red Hat systems remote (SSH) users do not have that status by default, so this is a console-user-to-root flaw. Public exploit code exists."
+fi
+
+# ---------------------------------------------------------------------------
+# Known vulnerabilities on Amazon Linux and SUSE
+# ---------------------------------------------------------------------------
+# Same idea as above with the vendors' own fixed builds: Amazon Linux Security
+# Center advisories (per kernel stream) and SUSE security advisories (per
+# service pack; first fixed build, cross-checked against SUSE's OSV data).
+if [ "$FAM" != "rhel" ]; then
+  F_KOK=1; F_KVR=""; F_KKEY=""; F_PKEY=$OS_VER; F_KLAST=""; F_KNOTE=""
+  if [ "$FAM" = "amzn" ]; then
+    F_KVR=$(printf '%s\n' "$KREL" | sed -e 's/\.\(x86_64\|aarch64\)$//')
+    F_KKEY="${OS_VER%%.*}:$(printf '%s\n' "$KREL" | cut -d. -f1,2)"
+    case "$KREL" in *.amzn2*) ;; *) F_KOK=0 ;; esac
+    F_HOW="$ $PKGU kernel
+then reboot into the new kernel."
+  else
+    case "$KREL" in *-default) ;; *) F_KOK=0 ;; esac
+    if [ -n "$AS_KREL" ]; then
+      F_KVR=${KREL%-default}
+    elif [ "$HAVE_RPM" -eq 1 ]; then
+      # uname drops the last part of the package release; ask rpm which
+      # package owns the running kernel image to get the exact string.
+      for f_i in "/boot/vmlinuz-$KREL" "/usr/lib/modules/$KREL/vmlinuz"; do
+        if [ -z "$F_KVR" ] && [ -e "$f_i" ]; then
+          F_KVR=$(rpmq -qf "$f_i" --qf '%{VERSION}-%{RELEASE}\n' 2>/dev/null | grep -E '^[0-9]' | sed -n '1p')
+        fi
+      done
+    fi
+    if [ -z "$F_KVR" ]; then
+      F_KVR="${KREL%-default}.9999"
+      F_KNOTE=" (The exact package release could not be read, so the comparison uses the release shown by uname; its last component is unknown.)"
+    fi
+    F_KKEY=$(printf '%s\n' "$F_KVR" | sed -n 's/.*-\(1[0-9][0-9][0-9][0-9][0-9]\)\..*/\1/p')
+    if [ -z "$F_KKEY" ]; then
+      case "$F_KVR" in
+        4.12.14-*) F_KKEY=12.5 ;;
+        5.3.18-*) F_KKEY=150300 ;;
+        *) F_KOK=0 ;;
+      esac
+    fi
+    F_HOW="$ zypper patch
+then reboot into the new kernel."
+  fi
+  case "$F_KKEY" in
+    2:4.14) F_KLAST="4.14.355-287.771.amzn2" ;;
+    2:5.4) F_KLAST="5.4.302-229.521.amzn2" ;;
+    2:5.10) F_KLAST="5.10.273-275.1137.amzn2" ;;
+    2:5.15) F_KLAST="5.15.224-160.267.amzn2" ;;
+    2023:6.1) F_KLAST="6.1.190-237.446.amzn2023" ;;
+    2023:6.12) F_KLAST="6.12.115-140.213.amzn2023" ;;
+    2023:6.18) F_KLAST="6.18.62-127.181.amzn2023" ;;
+    12.5) F_KLAST="4.12.14-122.339.1" ;;
+    150400) F_KLAST="5.14.21-150400.24.249.1" ;;
+    150500) F_KLAST="5.14.21-150500.55.198.1" ;;
+    150600) F_KLAST="6.4.0-150600.23.146.1" ;;
+    150700) F_KLAST="6.4.0-150700.53.90.1" ;;
+    160000) F_KLAST="6.12.0-160000.41.1" ;;
+  esac
+
+  begin CVE-LEVEL "$CAT" "Kernel build compared with the newest known build"
+  if [ "$FAM" = "suse" ]; then
+    cmd "uname -r; rpmq -qf /boot/vmlinuz-$KREL 2>&1 | sed -n 1p"
+  else
+    cmd 'uname -r'
+  fi
+  if [ -n "$CONTAINER" ]; then
+    result INFO "Inside a container the kernel belongs to the host. The kernel comparisons below describe the host's kernel as seen from here; package comparisons describe the container image." ""
+  elif [ "$F_KOK" -eq 0 ]; then
+    result INFO "The running kernel ($KREL) is not the vendor's standard kernel (for example a SUSE azure or real-time kernel, or a custom build), so it cannot be compared with the built-in list. The kernel checks below are skipped; the package checks still run." ""
+  elif [ -z "$F_KLAST" ]; then
+    result INFO "The running kernel is $F_KVR (stream $F_KKEY). The built-in list has no newest-build entry for this stream.$F_KNOTE $V_NOTE" ""
+  elif [ "$(vr_eval "$F_KVR" tag "" "$F_KLAST")" = "OK" ]; then
+    result PASS "The running kernel $F_KVR is at or beyond the newest build in the built-in list for its stream ($F_KLAST).$F_KNOTE $V_NOTE" ""
+  else
+    result LOW "The running kernel is $F_KVR; the newest build in the built-in list for its stream is $F_KLAST. Kernel updates are published every few weeks and most contain security fixes. (On SUSE service packs that are out of general support, and on Amazon Linux 2, the newest builds need the vendor's extended support.)$F_KNOTE $V_NOTE" "$F_HOW"
+  fi
+
+  # fcve ID PACKAGE SEVERITY "KEY=FIXED KEY=FIXED ..." "TITLE" "TEXT"
+  # For the kernel, KEY is the kernel stream (Amazon: release:series, SUSE:
+  # the service pack code in the package release). For packages, KEY is
+  # VERSION_ID. A key that is not listed is not affected and the check is
+  # then not shown; "none" means affected with no vendor fix.
+  fcve() {
+    if [ "$2" = "kernel" ]; then f_key=$F_KKEY; else f_key=$F_PKEY; fi
+    f_fix=""
+    for f_e in $4; do
+      case "$f_e" in "$f_key"=*) f_fix=${f_e#*=} ;; esac
+    done
+    if [ -z "$f_fix" ]; then return; fi
+    begin "$1" "$CAT" "$5"
+    if [ "$2" = "kernel" ]; then
+      cmd 'uname -r'
+      if [ "$F_KOK" -eq 0 ]; then
+        result SKIP "The running kernel is not the vendor's standard kernel, so it cannot be compared (see CVE-LEVEL)." ""
+        return
+      fi
+      f_vr=$F_KVR
+      f_what="The running kernel is $f_vr"
+      f_how=$F_HOW
+    else
+      if [ "$HAVE_RPM" -eq 0 ]; then
+        result SKIP "The rpm database is not available, so the package version could not be read." ""
+        return
+      fi
+      cmd "rpmq -q $2"
+      f_vr=$(pkg_vr "$2")
+      if [ -z "$f_vr" ]; then
+        result PASS "Package $2 is not installed, so this host is not exposed." ""
+        return
+      fi
+      f_what="Installed is $2-$f_vr"
+      f_how="$ $PKGU $2"
+    fi
+    if [ "$f_fix" = "none" ]; then
+      result "$3" "$6 $f_what; the vendor released no fix for this release, which is out of support. $V_NOTE" "Migrate to a supported release or service pack."
+    elif [ "$(vr_eval "$f_vr" tag "" "$f_fix")" = "OK" ]; then
+      result PASS "$f_what, which contains the fix (fixed in $f_fix)." ""
+    else
+      result "$3" "$6 $f_what; fixed in $f_fix.$F_KNOTE $V_NOTE" "$f_how"
+    fi
+  }
+
+  T_NS="gives root to a local user who can create a user namespace"
+  fcve CVE-2021-22555 kernel HIGH "2:4.14=4.14.231-173.360.amzn2 12.5=4.12.14-122.80.1 150300=5.3.18-59.16.1" "netfilter out-of-bounds write, kernel local root (CVE-2021-22555)" "A heap out-of-bounds write in netfilter $T_NS. A public exploit exists and it is used in real attacks."
+  fcve CVE-2021-33909 kernel HIGH "2:4.14=4.14.238-182.422.amzn2 2:5.4=5.4.129-63.229.amzn2 2:5.10=5.10.50-44.132.amzn2 12.5=4.12.14-122.80.1 150300=5.3.18-59.16.1" "Sequoia, kernel local root (CVE-2021-33909)" "A size conversion error in the kernel's filesystem layer lets a local user who creates a very deep directory tree write outside a kernel buffer and become root. A public exploit exists."
+  fcve CVE-2022-0185 kernel HIGH "2:5.4=5.4.172-90.336.amzn2 2:5.10=5.10.93-87.444.amzn2 150300=5.3.18-150300.59.43.1" "Filesystem context heap overflow, kernel local root (CVE-2022-0185)" "A heap overflow in the kernel's mount option parsing $T_NS, and lets a container break out. A public exploit exists."
+  fcve CVE-2022-0847 kernel HIGH "2:5.10=5.10.102-99.473.amzn2 150300=5.3.18-150300.59.54.1" "Dirty Pipe, kernel local root (CVE-2022-0847)" "An uninitialised flag in the kernel's pipe code lets any local user overwrite the cached contents of files they can only read, including setuid programs. Simple, reliable public exploits exist and it is used in real attacks."
+  fcve CVE-2022-32250 kernel HIGH "2:4.14=4.14.285-215.501.amzn2 2:5.4=5.4.201-111.359.amzn2 2:5.10=5.10.126-117.518.amzn2 2:5.15=5.15.50-23.125.amzn2 150300=5.3.18-150300.59.90.1 150400=5.14.21-150400.24.21.2" "nf_tables use-after-free, kernel local root (CVE-2022-32250)" "A use-after-free in nf_tables $T_NS. A public exploit exists."
+  fcve CVE-2022-2588 kernel HIGH "2:4.14=4.14.291-218.527.amzn2 2:5.4=5.4.209-116.367.amzn2 2:5.10=5.10.144-127.601.amzn2 2:5.15=5.15.69-37.134.amzn2 12.5=4.12.14-122.133.1 150300=5.3.18-150300.59.93.1 150400=5.14.21-150400.24.21.2" "cls_route use-after-free, kernel local root (CVE-2022-2588)" "A use-after-free in the network traffic classifier $T_NS. A public exploit exists."
+  fcve CVE-2023-0386 kernel HIGH "2:5.15=5.15.93-55.139.amzn2 150400=5.14.21-150400.24.63.1" "OverlayFS setuid copy-up, kernel local root (CVE-2023-0386)" "OverlayFS copies a setuid file from a user-controlled filesystem without resetting its owner, so a local user who can create a user namespace obtains a setuid-root program. A public exploit exists and it is used in real attacks."
+  fcve CVE-2023-32233 kernel HIGH "2:4.14=4.14.314-238.539.amzn2 2:5.4=5.4.242-156.349.amzn2 2:5.10=5.10.179-168.710.amzn2 2:5.15=5.15.110-70.143.amzn2 2023:6.1=6.1.29-47.49.amzn2023 150300=5.3.18-150300.59.124.1 150400=5.14.21-150400.24.66.1 150500=5.14.21-150500.55.7.1" "nf_tables anonymous sets, kernel local root (CVE-2023-32233)" "A use-after-free in nf_tables batch processing $T_NS. A public exploit exists."
+  fcve CVE-2024-1086 kernel HIGH "2:4.14=4.14.336-256.559.amzn2 2:5.4=5.4.268-181.370.amzn2 2:5.10=5.10.209-198.858.amzn2 2:5.15=5.15.148-97.161.amzn2 2023:6.1=6.1.77-99.164.amzn2023 12.5=4.12.14-122.194.1 150300=5.3.18-150300.59.150.1 150400=5.14.21-150400.24.108.1 150500=5.14.21-150500.55.49.1" "nf_tables verdict use-after-free, kernel local root (CVE-2024-1086)" "A use-after-free in nf_tables $T_NS. A very reliable public exploit exists and the flaw is used in real attacks, including by ransomware groups."
+  fcve CVE-2024-36971 kernel HIGH "2:4.14=4.14.350-266.564.amzn2 2:5.4=5.4.278-191.377.amzn2 2:5.10=5.10.219-208.866.amzn2 2:5.15=5.15.161-106.159.amzn2 2023:6.1=6.1.94-99.176.amzn2023 150300=5.3.18-150300.59.179.1 150400=5.14.21-150400.24.125.1 150500=5.14.21-150500.55.73.1 150600=6.4.0-150600.23.14.2" "Network route use-after-free (CVE-2024-36971)" "A use-after-free in the kernel's network route handling that has been exploited in real attacks."
+  fcve CVE-2025-21756 kernel HIGH "2:5.10=5.10.235-227.919.amzn2 2:5.15=5.15.179-121.185.amzn2 2023:6.1=6.1.131-143.221.amzn2023 150400=5.14.21-150400.24.170.2 150500=5.14.21-150500.55.113.1 150600=6.4.0-150600.23.47.2" "vsock use-after-free, kernel local root (CVE-2025-21756)" "A use-after-free in the virtual machine socket (vsock) code gives a local user root; no user namespace is needed. A public exploit exists."
+  fcve CVE-2025-38352 kernel MEDIUM "2:4.14=4.14.355-280.679.amzn2 2:5.4=5.4.295-216.421.amzn2 2:5.10=5.10.239-236.958.amzn2 2:5.15=5.15.186-128.192.amzn2 2023:6.1=6.1.144-170.251.amzn2023 2023:6.12=6.12.35-55.103.amzn2023 12.5=4.12.14-122.272.1 150300=5.3.18-150300.59.218.1 150400=5.14.21-150400.24.176.1 150500=5.14.21-150500.55.121.2 150600=6.4.0-150600.23.65.1 150700=6.4.0-150700.53.11.1 160000=6.12.0-160000.6.1" "posix-cpu-timers race (CVE-2025-38352)" "A race in the kernel's CPU timer handling that has been exploited in real attacks; public exploit code exists."
+  fcve CVE-2026-31431 kernel HIGH "2:4.14=4.14.355-281.727.amzn2 2:5.4=5.4.302-223.469.amzn2 2:5.10=5.10.252-250.1016.amzn2 2:5.15=5.15.202-142.235.amzn2 2023:6.1=6.1.168-203.330.amzn2023 2023:6.12=6.12.80-106.156.amzn2023 2023:6.18=6.18.20-41.237.amzn2023 12.5=4.12.14-122.302.1 150300=none 150400=5.14.21-150400.24.205.1 150500=5.14.21-150500.55.149.1 150600=6.4.0-150600.23.100.1 150700=6.4.0-150700.53.40.1 160000=6.12.0-160000.29.1" "Copy Fail, kernel local root (CVE-2026-31431)" "The kernel's crypto socket interface (AF_ALG, algif_aead) overwrites cached file contents during an in-place operation, which lets a local user alter files they can only read and become root. A public exploit exists."
+  fcve CVE-2026-43284 kernel HIGH "2:4.14=4.14.355-282.728.amzn2 2:5.4=5.4.302-224.470.amzn2 2:5.10=5.10.253-252.1015.amzn2 2:5.15=5.15.204-143.230.amzn2 2023:6.1=6.1.170-210.320.amzn2023 2023:6.12=6.12.83-113.160.amzn2023 2023:6.18=6.18.25-55.108.amzn2023 12.5=4.12.14-122.307.1 150300=none 150400=5.14.21-150400.24.209.1 150500=5.14.21-150500.55.163.1 150600=6.4.0-150600.23.103.1 150700=6.4.0-150700.53.45.1 160000=6.12.0-160000.30.1" "Dirty Frag, kernel local root (CVE-2026-43284)" "IPsec (ESP) decryption in place on shared memory pages overwrites cached file contents, which lets a local user alter files they can only read and become root. A public exploit exists."
+  fcve CVE-2026-46300 kernel HIGH "2:4.14=4.14.355-282.729.amzn2 2:5.4=5.4.302-224.471.amzn2 2:5.10=5.10.253-252.1016.amzn2 2:5.15=5.15.204-143.231.amzn2 2023:6.1=6.1.170-213.321.amzn2023 2023:6.12=6.12.83-115.161.amzn2023 2023:6.18=6.18.25-57.109.amzn2023 12.5=4.12.14-122.307.1 150300=none 150400=5.14.21-150400.24.214.1 150500=5.14.21-150500.55.163.1 150600=6.4.0-150600.23.109.1 150700=6.4.0-150700.53.52.1 160000=6.12.0-160000.31.1" "Fragnesia, kernel local root (CVE-2026-46300)" "A follow-up to Dirty Frag: the kernel loses track of shared memory pages when merging network buffers, which again lets a local user overwrite cached file contents and become root. Public exploit code exists. (openSUSE Leap 15.6 reached end of life before this fix and never received it.)"
+  fcve CVE-2021-3560 polkit HIGH "12.5=0.113-5.21.1 15.3=0.116-3.3.1" "polkit authentication bypass (CVE-2021-3560)" "By disconnecting at the right moment a local user makes polkit treat a request as coming from root, and can for example create an administrator account. A simple public exploit exists and it is used in real attacks."
+  fcve CVE-2021-4034 polkit HIGH "2=0.112-26.amzn2.1 12.5=0.113-5.24.1 15.3=0.116-3.6.1" "PwnKit, polkit pkexec local root (CVE-2021-4034)" "The setuid-root pkexec program mishandles an empty argument list, which lets any local user become root. Trivial, reliable public exploits exist and it is used in real attacks."
+  fcve CVE-2021-3156 sudo HIGH "2=1.8.23-4.amzn2.2.1 12.5=1.8.27-4.6.1" "Baron Samedit, sudo local root (CVE-2021-3156)" "A heap overflow in sudo's argument handling lets any local user become root, with no sudo rule needed. Public exploits exist and it is used in real attacks."
+  fcve CVE-2023-22809 sudo MEDIUM "2=1.8.23-10.amzn2.3.1 12.5=1.8.27-4.33.1 15.3=1.9.5p2-150300.3.19.1 15.4=1.9.9-150400.4.12.1" "sudoedit arbitrary file edit (CVE-2023-22809)" "A user who is allowed to edit one file with sudoedit can edit any file, by placing extra arguments in the EDITOR variable. It only matters where a sudoedit rule exists."
+  fcve CVE-2025-32462 sudo LOW "2=1.8.23-10.amzn2.3.8 2023=1.9.15-1.p5.amzn2023.0.2 12.5=1.8.27-4.54.1 15.3=1.9.5p2-150300.3.36.1 15.4=1.9.9-150400.4.39.1 15.5=1.9.12p1-150500.7.13.1 15.6=1.9.15p5-150600.3.9.1 15.7=1.9.15p5-150600.3.9.1" "sudo host option bypass (CVE-2025-32462)" "A sudo rule written for another host can be used on this one with the -h option. It only matters where sudoers files are shared between hosts and contain host-specific rules."
+  fcve CVE-2025-32463 sudo HIGH "2023=1.9.15-1.p5.amzn2023.0.2 15.6=1.9.15p5-150600.3.9.1 15.7=1.9.15p5-150600.3.9.1" "sudo chroot option local root (CVE-2025-32463)" "sudo's --chroot option loads a name service configuration from a directory the user controls, which lets any local user load code as root with no sudo rule needed. A public exploit exists and it is on the CISA list of exploited vulnerabilities."
+  fcve CVE-2023-4911 glibc HIGH "2023=2.34-52.amzn2023.0.6" "Looney Tunables, glibc local root (CVE-2023-4911)" "A buffer overflow in the dynamic loader's handling of the GLIBC_TUNABLES variable lets any local user become root through any setuid program. Public exploits exist and it is used in real attacks."
+  fcve CVE-2024-6387 openssh-server HIGH "2023=8.7p1-8.amzn2023.0.11 15.6=9.6p1-150600.6.3.1" "regreSSHion, OpenSSH remote code execution (CVE-2024-6387)" "A race in sshd's login timeout handler can give an unauthenticated network attacker code execution as root. Exploitation takes many hours of connection attempts and has been shown mainly on 32-bit systems, but the flaw is reachable before login from anywhere that can reach the SSH port."
+  fcve CVE-2025-6018 pam MEDIUM "12.5=1.1.8-24.71.1 15.3=1.3.0-150000.6.83.1 15.4=1.3.0-150000.6.83.1 15.5=1.3.0-150000.6.83.1 15.6=1.3.0-150000.6.83.1 15.7=1.3.0-150000.6.83.1" "SUSE PAM grants console rights to remote users (CVE-2025-6018)" "On SUSE the PAM configuration lets a user who logs in over SSH set variables that make the system treat the session as a local console session. That session may then perform polkit actions reserved for the person at the console, and combined with CVE-2025-6019 it becomes root. Public exploit code exists. The complete fix also updates pam-config and gdm."
+  fcve CVE-2025-6019 libblockdev MEDIUM "2=2.18-4.amzn2.0.2 2023=3.2.1-1.amzn2023.0.3" "libblockdev / udisks local root (CVE-2025-6019)" "A user with an active console session can become root through the disk management service. Remote (SSH) users do not normally have that status, so this is a console-user-to-root flaw. Public exploit code exists."
+  fcve CVE-2025-6019 libblockdev2 HIGH "15.3=2.22-150200.3.3.1 15.4=2.26-150400.3.5.1 15.5=2.26-150400.3.5.1 15.6=2.26-150400.3.5.1 15.7=2.26-150400.3.5.1" "libblockdev / udisks local root (CVE-2025-6019)" "A user with an active console session can become root through the disk management service. On SUSE, CVE-2025-6018 gives that status to users who log in over SSH, so together the two flaws take any SSH user to root. Public exploit code exists."
 fi
 
 # ===========================================================================

@@ -5,7 +5,7 @@ Read-only, offline security audits in the spirit of [Lynis](https://github.com/C
 | Script | For | Shell |
 |---|---|---|
 | `solaudit.sh` | Oracle Solaris 10 and 11, illumos | ksh |
-| `rhaudit.sh` | Red Hat Enterprise Linux 7, 8, 9 and 10 and compatible distributions (CentOS, AlmaLinux, Rocky Linux, Oracle Linux) | bash |
+| `rhaudit.sh` | Red Hat Enterprise Linux 7, 8, 9 and 10 and compatible distributions (CentOS, AlmaLinux, Rocky Linux, Oracle Linux); Amazon Linux 2 and 2023; SUSE Linux Enterprise Server 12 SP5, 15 and 16 and openSUSE Leap | bash |
 | `debaudit.sh` | Debian 11, 12 and 13 and Ubuntu 20.04, 22.04, 24.04 and 26.04 LTS | bash |
 
 Each is a single self-contained file; copy only the one that matches the host. All three follow the same flow, take the same options and write the same kind of report. Most of this page describes `solaudit.sh`; the [Red Hat section](#rhaudit-red-hat-enterprise-linux) and the [Debian and Ubuntu section](#debaudit-debian-and-ubuntu) list what differs.
@@ -21,7 +21,7 @@ It is a single `ksh` script with no dependencies. It runs around 220 checks, inc
 - a plain summary of what was found
 - a suggested fix
 
-Sample reports: [Solaris 10](sample-solaris10.html), [OpenIndiana](sample-openindiana.html), [AlmaLinux 9](sample-almalinux9.html), [CentOS 7](sample-centos7.html), [Ubuntu 24.04](sample-ubuntu2404.html) and [Debian 12](sample-debian12.html). Download and open them in a browser.
+Sample reports: [Solaris 10](sample-solaris10.html), [OpenIndiana](sample-openindiana.html), [AlmaLinux 9](sample-almalinux9.html), [CentOS 7](sample-centos7.html), [Amazon Linux 2023](sample-amazonlinux2023.html), [openSUSE Leap 15.6](sample-opensuse-leap156.html), [Ubuntu 24.04](sample-ubuntu2404.html) and [Debian 12](sample-debian12.html). Download and open them in a browser.
 
 ## Safe to run in production
 
@@ -220,11 +220,13 @@ mkdir /var/tmp/audit
 
 The options (`-o`, `--deep`, `-t`, `-q`, `-V`, `-h`), exit codes, result levels, hardening index and report layout are the same. A standard run takes about ten seconds; `--deep` takes a minute or two on a small system. It runs around 200 checks.
 
+The script detects the distribution family from `/etc/os-release` and adjusts itself: Red Hat and its rebuilds, Amazon Linux, or SUSE. There is one script for all three because they share rpm and systemd.
+
 ### Safety on Linux
 
 The rules are the same as for Solaris: nothing is changed, nothing is sent, fixes are text only. Some Linux tools have side effects even when they only display information, so the script avoids them:
 
-- **No `yum`, `dnf` or `subscription-manager`.** They contact repositories and write caches.
+- **No `yum`, `dnf`, `zypper` or `subscription-manager`.** They contact repositories and write caches.
 - **rpm runs without root privileges.** Run by root, even a query makes rpm write lock files into its database directory. The script runs every rpm command, including the `--deep` package verification, as user `nobody`.
 - **Firewall rules are only listed when the firewall module is already loaded,** because listing them would otherwise load it.
 - **`modprobe` is only used in dry-run mode** (`-n`).
@@ -249,6 +251,20 @@ The rules are the same as for Solaris: nothing is changed, nothing is sent, fixe
 | Privilege escalation paths | As for Solaris, plus polkit rules, file capabilities, systemd units and D-Bus services, container sockets, the docker, disk and libvirt groups, kickstart and cloud-init leftovers, credentials in `/etc/fstab` |
 | Known vulnerabilities | See below |
 
+### Amazon Linux and SUSE
+
+| Area | What differs |
+|---|---|
+| Support status | Amazon Linux 2 end of support (30 June 2026) and Amazon Linux 2023; SUSE service packs in general support, LTSS only, or unsupported; openSUSE Leap end of life |
+| Mandatory access control | SUSE 12 and 15 use AppArmor, so the AppArmor checks from `debaudit.sh` run there; SUSE 16 and Amazon Linux use SELinux |
+| PAM | SUSE's `common-auth` and `common-password` layout; on SUSE the hash algorithm comes from `login.defs` |
+| sudo | SUSE ships `Defaults targetpw` with `ALL ALL=(ALL) ALL`, which makes sudo ask for root's password from every account. This is reported (LOW); the same `ALL ALL=` rule without `targetpw` is reported as HIGH on any distribution |
+| Packages | zypper repositories and `gpgcheck` settings under `/etc/zypp` |
+| Installation leftovers | AutoYaST profiles as well as kickstart and cloud-init files |
+| Known vulnerabilities | Amazon's fixed builds per kernel stream (4.14, 5.4, 5.10, 5.15 on Amazon Linux 2; 6.1, 6.12, 6.18 on 2023) and SUSE's first fixed builds per service pack |
+
+On SUSE the running kernel is matched to its package with `rpm -qf` on the kernel image, because `uname -r` leaves out the last part of the package release. SUSE's azure and real-time kernels use different numbering and are not compared. One SUSE-specific vulnerability is included: CVE-2025-6018, where the PAM configuration gives console rights to SSH users.
+
 ### Known vulnerabilities on Red Hat
 
 Red Hat backports fixes without changing the upstream version number, so the script compares Red Hat's own version-release strings. The running kernel and the sudo, polkit, glibc, openssh-server, bash, dhclient and libblockdev packages are compared with the first fixed build, taken from the Red Hat Security Data API (data as of December 2026).
@@ -271,7 +287,10 @@ Limits:
 | AlmaLinux 8.10 | Tested as root, as a normal user and with `--deep` |
 | AlmaLinux 9.9 | Tested as root, as a normal user and with `--deep`; weaknesses were planted and confirmed reported |
 | AlmaLinux 10.3 | Tested as root, as a normal user and with `--deep` |
-| Red Hat Enterprise Linux itself, Rocky Linux, Oracle Linux | Not yet tested |
+| Amazon Linux 2 | Tested as root, as a normal user and with `--deep` |
+| Amazon Linux 2023 | Tested as root, as a normal user and with `--deep` |
+| openSUSE Leap 15.6 | Tested as root, as a normal user and with `--deep` |
+| Red Hat Enterprise Linux itself, Rocky Linux, Oracle Linux, SUSE Linux Enterprise Server, SUSE 12 and 16 | Not yet tested |
 
 On each tested platform a before/after comparison of the filesystem confirmed that the script changed nothing outside its report directory: only the system's own logs changed, and rpm's database files were untouched.
 

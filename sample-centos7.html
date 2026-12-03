@@ -72,9 +72,9 @@ footer{margin-top:40px;font-size:13px;color:var(--mu)}
 <dt>Container</dt><dd>no</dd>
 <dt>Run as</dt><dd>root</dd>
 <dt>Mode</dt><dd>standard + deep filesystem scan</dd>
-<dt>Started</dt><dd>2026-12-03 12:02:37 UTC</dd>
-<dt>Finished</dt><dd>2026-12-03 12:02:45 UTC</dd>
-<dt>Checks / commands</dt><dd>215 checks, 229 commands executed</dd>
+<dt>Started</dt><dd>2026-12-03 13:16:22 UTC</dd>
+<dt>Finished</dt><dd>2026-12-03 13:16:29 UTC</dd>
+<dt>Checks / commands</dt><dd>216 checks, 230 commands executed</dd>
 </dl></div>
 <div class="card c-pass"><div class="idx"><div><b>86</b> / 100</div><div class="bar"><i style="width:86%"></i></div></div>
 <p class="note">Hardening index: share of points earned by the scored checks (a passed check earns 3 points; a LOW, MEDIUM or HIGH issue loses 1, 2 or 3). INFO and SKIPPED checks are not scored. It is an indicator for tracking progress between runs, not a compliance statement.</p></div>
@@ -82,7 +82,7 @@ footer{margin-top:40px;font-size:13px;color:var(--mu)}
 <div class="tile c-high"><b>5</b><span>High</span></div>
 <div class="tile c-medium"><b>14</b><span>Medium</span></div>
 <div class="tile c-low"><b>40</b><span>Low</span></div>
-<div class="tile c-pass"><b>140</b><span>Passed</span></div>
+<div class="tile c-pass"><b>141</b><span>Passed</span></div>
 <div class="tile c-info"><b>13</b><span>Info</span></div>
 <div class="tile c-skip"><b>3</b><span>Skipped</span></div>
 </div>
@@ -207,7 +207,7 @@ VERSION_ID="7"
 <div class="ev"><div class="cl"><span class="pr">#</span> uname -r; ls -1 /lib/modules 2&gt;/dev/null | sort -V; uptime
 </div><pre>3.10.0-1160.80.1.el7.x86_64
 3.10.0-1160.80.1.el7.x86_64
- 12:02:37 up 4 min,  0 users,  load average: 0.05, 0.13, 0.07
+ 13:16:22 up 0 min,  0 users,  load average: 0.19, 0.05, 0.02
 </pre><div class="rc">exit status 0</div></div>
 </div>
 </details>
@@ -220,9 +220,9 @@ VERSION_ID="7"
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> systemd-detect-virt 2&gt;/dev/null; ls -l /.dockerenv /run/.containerenv 2&gt;/dev/null; sed -n 1,3p /proc/1/cgroup
 </div><pre>microsoft
-11:hugetlb:/
-10:memory:/
-9:perf_event:/
+11:devices:/
+10:cpuacct,cpu:/
+9:pids:/
 </pre><div class="rc">exit status 0</div></div>
 </div>
 </details>
@@ -704,7 +704,7 @@ Policy MLS status:              enabled
 <div class="sum">New passwords are hashed with SHA-512 or yescrypt (ENCRYPT_METHOD SHA512, pam_unix options as shown).
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> grep -E '^[[:space:]]*ENCRYPT_METHOD' /etc/login.defs; grep -h -E '^[[:space:]]*password[[:space:]].*pam_unix' /etc/pam.d/system-auth /etc/pam.d/password-auth 2&gt;/dev/null; grep -E '^[[:space:]]*crypt_style' /etc/libuser.conf 2&gt;/dev/null
+<div class="ev"><div class="cl"><span class="pr">#</span> grep -h -E '^[[:space:]]*ENCRYPT_METHOD' /etc/login.defs /usr/etc/login.defs 2&gt;/dev/null; grep -h -E '^[[:space:]]*password[[:space:]].*pam_unix' /etc/pam.d/system-auth /etc/pam.d/password-auth 2&gt;/dev/null; grep -E '^[[:space:]]*crypt_style' /etc/libuser.conf 2&gt;/dev/null
 </div><pre>ENCRYPT_METHOD SHA512
 password    sufficient    pam_unix.so sha512 shadow nullok try_first_pass use_authtok
 password    sufficient    pam_unix.so sha512 shadow nullok try_first_pass use_authtok
@@ -773,7 +773,7 @@ INACTIVE is -1: accounts whose password has expired are never locked (recommende
 
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> grep -E "^[[:space:]]*PASS_(MAX|MIN|WARN)_(DAYS|AGE)" /etc/login.defs; useradd -D | grep INACTIVE
+<div class="ev"><div class="cl"><span class="pr">#</span> grep -h -E "^[[:space:]]*PASS_(MAX|MIN|WARN)_(DAYS|AGE)" /etc/login.defs /usr/etc/login.defs 2&gt;/dev/null; useradd -D | grep INACTIVE
 </div><pre>PASS_MAX_DAYS	99999
 PASS_MIN_DAYS	0
 PASS_WARN_AGE	7
@@ -871,10 +871,10 @@ wheel:x:10:
 <summary><span class="b b-pass">PASS</span><span class="id">AUTH-015</span><span class="t">PAM: always-succeed and host-trust modules</span></summary>
 <div class="fb">
 <h4>Summary</h4>
-<div class="sum">No PAM authentication stack uses pam_permit or pam_rhosts.
+<div class="sum">No PAM authentication stack uses pam_rhosts or a sufficient pam_permit.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> grep -H -E "pam_permit|pam_rhosts|pam_listfile.*sense=allow" /etc/pam.d/* 2&gt;/dev/null | grep -v -E ":[[:space:]]*#|:(account|session|-session|password)[[:space:]]+(required|optional|sufficient)[[:space:]]+pam_permit|pam_deny" | grep -E ":(auth|-auth)[[:space:]]"
+<div class="ev"><div class="cl"><span class="pr">#</span> grep -H -E "pam_rhosts|pam_permit|pam_listfile.*sense=allow" /etc/pam.d/* 2&gt;/dev/null | grep -E ":(auth|-auth)[[:space:]]" | grep -E "pam_rhosts|pam_listfile|(sufficient|success=)[^#]*pam_permit"
 </div><pre><span class="mu">(no output)</span>
 </pre><div class="rc">exit status 1</div></div>
 </div>
@@ -886,7 +886,7 @@ wheel:x:10:
 <div class="sum">No hosts.equiv, .rhosts, .shosts or .netrc files found.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /etc/hosts.equiv /etc/shosts.equiv 2&gt;/dev/null; local_homes | while read d; do ls -l "$d/.rhosts" "$d/.shosts" "$d/.netrc" 2&gt;/dev/null; done
+<div class="ev"><div class="cl"><span class="pr">#</span> for f in /etc/hosts.equiv /etc/shosts.equiv; do [ -f $f ] &amp;&amp; grep -v -E "^[[:space:]]*(#|$)" $f &gt;/dev/null &amp;&amp; ls -l $f; done; local_homes | while read d; do ls -l "$d/.rhosts" "$d/.shosts" "$d/.netrc" 2&gt;/dev/null; done
 </div><pre><span class="mu">(no output)</span>
 </pre><div class="rc">exit status 2</div></div>
 </div>
@@ -924,6 +924,18 @@ No dedicated sudo log file is configured; sudo use is then recorded only in the 
 <code class="l">Defaults logfile="/var/log/sudo.log"</code>
 <span>Remove NOPASSWD from rules that do not need it.</span>
 </div>
+</div>
+</details>
+<details class="f" data-s="pass" id="AUTH-030">
+<summary><span class="b b-pass">PASS</span><span class="id">AUTH-030</span><span class="t">sudo: rule that covers every user</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No sudo rule applies to every user (no 'ALL ALL=' line).
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> sudoers_files | while read f; do grep -H -E "^[[:space:]]*ALL[[:space:]]+ALL[[:space:]]*=|^[[:space:]]*Defaults[[:space:]]+(targetpw|rootpw)" "$f"; done
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 1</div></div>
 </div>
 </details>
 <details class="f" data-s="low" id="AUTH-019" open>
@@ -1152,9 +1164,9 @@ drwxr-xr-x root root /etc/systemd/system
 </div>
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> ls -ld /tmp /var/tmp /dev/shm
-</div><pre>drwxrwxrwt. 2 root root   40 Dec  3 11:58 /dev/shm
-drwxrwxrwt. 9 root root 4096 Dec  3 12:00 /tmp
-drwxrwxrwt. 5 root root  174 Dec  3 12:00 /var/tmp
+</div><pre>drwxrwxrwt. 2 root root   40 Dec  3 13:15 /dev/shm
+drwxrwxrwt. 9 root root 4096 Dec  3 13:16 /tmp
+drwxrwxrwt. 5 root root  174 Dec  3 13:16 /var/tmp
 </pre><div class="rc">exit status 0</div></div>
 </div>
 </details>
@@ -1178,7 +1190,7 @@ total 0
 <div class="sum">One pass over all local filesystems (network, pseudo and container overlay filesystems are pruned) at the lowest CPU and I/O priority. The matched entries are analysed by the checks that follow; the temporary listing is deleted when the script exits.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> nice -n 19 ionice -c3 find / \( -fstype nfs -o -fstype nfs4 -o -fstype cifs -o -fstype smb3 -o -fstype autofs -o -fstype ceph -o -fstype glusterfs -o -fstype lustre -o -fstype gpfs -o -fstype fuse.sshfs -o -fstype 9p -o -fstype virtiofs -o -fstype vboxsf -o -fstype fuse.vmhgfs-fuse -o -fstype drvfs -o -fstype proc -o -fstype sysfs -o -fstype devtmpfs -o -fstype devpts -o -fstype cgroup -o -fstype cgroup2 -o -fstype overlay -o -path /var/lib/docker -o -path /var/lib/containers \) -prune -o ! -type l \( -perm -4000 -o -perm -2000 -o -perm -0002 -o -nouser -o -nogroup \) -ls &gt; /var/tmp/ra/out/.rhaudit.19318.20261203-120237/fsscan 2&gt;/dev/null; wc -l &lt; /var/tmp/ra/out/.rhaudit.19318.20261203-120237/fsscan
+<div class="ev"><div class="cl"><span class="pr">#</span> nice -n 19 ionice -c3 find / \( -fstype nfs -o -fstype nfs4 -o -fstype cifs -o -fstype smb3 -o -fstype autofs -o -fstype ceph -o -fstype glusterfs -o -fstype lustre -o -fstype gpfs -o -fstype fuse.sshfs -o -fstype 9p -o -fstype virtiofs -o -fstype vboxsf -o -fstype fuse.vmhgfs-fuse -o -fstype drvfs -o -fstype proc -o -fstype sysfs -o -fstype devtmpfs -o -fstype devpts -o -fstype cgroup -o -fstype cgroup2 -o -fstype overlay -o -path /var/lib/docker -o -path /var/lib/containers \) -prune -o ! -type l \( -perm -4000 -o -perm -2000 -o -perm -0002 -o -nouser -o -nogroup \) -ls &gt; /var/tmp/ra/out/.rhaudit.1363.20261203-131622/fsscan 2&gt;/dev/null; wc -l &lt; /var/tmp/ra/out/.rhaudit.1363.20261203-131622/fsscan
 </div><pre>73
 </pre><div class="rc">exit status 0</div></div>
 </div>
@@ -1190,7 +1202,7 @@ total 0
 <div class="sum">26 setuid/setgid file(s) found, none in user-writable locations. The privilege escalation checks further down analyse them in detail.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> awk '$3 ~ /^-/ &amp;&amp; (substr($3,4,1) ~ /[sS]/ || substr($3,7,1) ~ /[sS]/)' /var/tmp/ra/out/.rhaudit.19318.20261203-120237/fsscan
+<div class="ev"><div class="cl"><span class="pr">#</span> awk '$3 ~ /^-/ &amp;&amp; (substr($3,4,1) ~ /[sS]/ || substr($3,7,1) ~ /[sS]/)' /var/tmp/ra/out/.rhaudit.1363.20261203-131622/fsscan
 </div><pre>12814334   16 -r-xr-sr-x   1 root     tty         15344 Jun  9  2014 /usr/bin/wall
 13034116   24 -rws--x--x   1 root     root        23968 Feb  2  2021 /usr/bin/chfn
 13034119   24 -rws--x--x   1 root     root        23880 Feb  2  2021 /usr/bin/chsh
@@ -1227,9 +1239,9 @@ total 0
 <div class="sum">2 world-writable file(s) or non-sticky world-writable directories exist on local filesystems. Any user can modify or replace them.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> awk '($3 ~ /^-/ &amp;&amp; substr($3,9,1) == "w") || ($3 ~ /^d/ &amp;&amp; substr($3,9,1) == "w" &amp;&amp; substr($3,10,1) !~ /[tT]/)' /var/tmp/ra/out/.rhaudit.19318.20261203-120237/fsscan
-</div><pre>4198852    0 drwxrwxrwx   3 root     root           65 Dec  3 12:00 /var/tmp/ra
-8409901    0 drwxrwxrwx   3 root     root           44 Dec  3 12:02 /var/tmp/ra/out
+<div class="ev"><div class="cl"><span class="pr">#</span> awk '($3 ~ /^-/ &amp;&amp; substr($3,9,1) == "w") || ($3 ~ /^d/ &amp;&amp; substr($3,9,1) == "w" &amp;&amp; substr($3,10,1) !~ /[tT]/)' /var/tmp/ra/out/.rhaudit.1363.20261203-131622/fsscan
+</div><pre>4198878    0 drwxrwxrwx   3 root     root           65 Dec  3 13:16 /var/tmp/ra
+8409916    0 drwxrwxrwx   3 root     root           43 Dec  3 13:16 /var/tmp/ra/out
 </pre><div class="rc">exit status 0</div></div>
 <h4>Suggested fix</h4>
 <div class="fix"><span>For files remove world write; for shared directories add the sticky bit:</span>
@@ -1245,7 +1257,7 @@ total 0
 <div class="sum">Every file on local filesystems has a valid owner and group.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> awk '$5 ~ /^[0-9]+$/ || $6 ~ /^[0-9]+$/' /var/tmp/ra/out/.rhaudit.19318.20261203-120237/fsscan
+<div class="ev"><div class="cl"><span class="pr">#</span> awk '$5 ~ /^[0-9]+$/ || $6 ~ /^[0-9]+$/' /var/tmp/ra/out/.rhaudit.1363.20261203-131622/fsscan
 </div><pre><span class="mu">(no output)</span>
 </pre><div class="rc">exit status 0</div></div>
 </div>
@@ -1511,7 +1523,7 @@ ls: cannot access /sys/module/nf_tables: No such file or directory
 /sys/module/ip_tables
 </pre><div class="rc">exit status 2</div></div>
 <h4>Suggested fix</h4>
-<div class="fix"><code class="c">dnf install firewalld</code>
+<div class="fix"><code class="c">yum install firewalld</code>
 <code class="c">systemctl enable --now firewalld</code>
 <code class="c">firewall-cmd --list-all</code>
 </div>
@@ -1562,19 +1574,19 @@ ls: cannot access /sys/module/nf_tables: No such file or directory
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> ss -tulnp 2&gt;/dev/null | sed -n "1,120p"
 </div><pre>Netid  State      Recv-Q Send-Q Local Address:Port               Peer Address:Port              
-udp    UNCONN     0      0         *:732                   *:*                   users:(("rpcbind",pid=559,fd=7))
-udp    UNCONN     0      0         *:68                    *:*                   users:(("dhclient",pid=820,fd=6))
-udp    UNCONN     0      0         *:111                   *:*                   users:(("rpcbind",pid=559,fd=6))
-udp    UNCONN     0      0      127.0.0.1:323                   *:*                   users:(("chronyd",pid=577,fd=5))
-udp    UNCONN     0      0      [::]:732                [::]:*                   users:(("rpcbind",pid=559,fd=10))
-udp    UNCONN     0      0      [::]:111                [::]:*                   users:(("rpcbind",pid=559,fd=9))
-udp    UNCONN     0      0         [::1]:323                [::]:*                   users:(("chronyd",pid=577,fd=6))
-tcp    LISTEN     0      128       *:111                   *:*                   users:(("rpcbind",pid=559,fd=8))
-tcp    LISTEN     0      128       *:22                    *:*                   users:(("sshd",pid=1186,fd=3))
-tcp    LISTEN     0      100    127.0.0.1:25                    *:*                   users:(("master",pid=1042,fd=13))
-tcp    LISTEN     0      128    [::]:111                [::]:*                   users:(("rpcbind",pid=559,fd=11))
-tcp    LISTEN     0      128    [::]:22                 [::]:*                   users:(("sshd",pid=1186,fd=4))
-tcp    LISTEN     0      100       [::1]:25                 [::]:*                   users:(("master",pid=1042,fd=14))
+udp    UNCONN     0      0         *:739                   *:*                   users:(("rpcbind",pid=565,fd=7))
+udp    UNCONN     0      0         *:68                    *:*                   users:(("dhclient",pid=812,fd=6))
+udp    UNCONN     0      0         *:111                   *:*                   users:(("rpcbind",pid=565,fd=6))
+udp    UNCONN     0      0      127.0.0.1:323                   *:*                   users:(("chronyd",pid=570,fd=5))
+udp    UNCONN     0      0      [::]:739                [::]:*                   users:(("rpcbind",pid=565,fd=10))
+udp    UNCONN     0      0      [::]:111                [::]:*                   users:(("rpcbind",pid=565,fd=9))
+udp    UNCONN     0      0         [::1]:323                [::]:*                   users:(("chronyd",pid=570,fd=6))
+tcp    LISTEN     0      128       *:22                    *:*                   users:(("sshd",pid=1044,fd=3))
+tcp    LISTEN     0      100    127.0.0.1:25                    *:*                   users:(("master",pid=1025,fd=13))
+tcp    LISTEN     0      128       *:111                   *:*                   users:(("rpcbind",pid=565,fd=8))
+tcp    LISTEN     0      128    [::]:22                 [::]:*                   users:(("sshd",pid=1044,fd=4))
+tcp    LISTEN     0      100       [::1]:25                 [::]:*                   users:(("master",pid=1025,fd=14))
+tcp    LISTEN     0      128    [::]:111                [::]:*                   users:(("rpcbind",pid=565,fd=11))
 </pre><div class="rc">exit status 0</div></div>
 </div>
 </details>
@@ -1787,8 +1799,9 @@ squid.service enabled= active=unknown
 <div class="sum">Web server: not enabled and not running.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> for u in httpd.service nginx.service; do printf '%s enabled=%s active=%s\n' $u "$(systemctl is-enabled $u 2&gt;/dev/null | sed -n 1p)" "$(systemctl is-active $u 2&gt;/dev/null | sed -n 1p)"; done
+<div class="ev"><div class="cl"><span class="pr">#</span> for u in httpd.service apache2.service nginx.service; do printf '%s enabled=%s active=%s\n' $u "$(systemctl is-enabled $u 2&gt;/dev/null | sed -n 1p)" "$(systemctl is-active $u 2&gt;/dev/null | sed -n 1p)"; done
 </div><pre>httpd.service enabled= active=unknown
+apache2.service enabled= active=unknown
 nginx.service enabled= active=unknown
 </pre><div class="rc">exit status 0</div></div>
 </div>
@@ -2194,7 +2207,7 @@ LISTEN     0      100      [::1]:25                    [::]:*
 <summary><span class="b b-medium">MEDIUM</span><span class="id">SSH-013</span><span class="t">sshd: weak ciphers, MACs and key exchange algorithms</span></summary>
 <div class="fb">
 <h4>Summary</h4>
-<div class="sum">sshd offers weak algorithms: ciphers: aes128-cbc, ciphers: aes192-cbc, ciphers: aes256-cbc, ciphers: blowfish-cbc, ciphers: cast128-cbc, ciphers: 3des-cbc, macs: umac-64-etm@openssh.com, macs: umac-64@openssh.com, kexalgorithms: diffie-hellman-group-exchange-sha1, kexalgorithms: diffie-hellman-group14-sha1, kexalgorithms: diffie-hellman-group1-sha1, hostkeyalgorithms: ssh-dss-cert-v01@openssh.com, hostkeyalgorithms: ssh-dss. RC4, 3DES, MD5, 1024-bit key exchange and DSA are broken or close to it; CBC-mode ciphers, truncated MACs and SHA-1 key exchange have known weaknesses and little margin (some are still in the DEFAULT crypto policy of older releases for compatibility).
+<div class="sum">sshd offers weak algorithms: ciphers: aes128-cbc, ciphers: aes192-cbc, ciphers: aes256-cbc, ciphers: blowfish-cbc, ciphers: cast128-cbc, ciphers: 3des-cbc, kexalgorithms: diffie-hellman-group-exchange-sha1, kexalgorithms: diffie-hellman-group14-sha1, kexalgorithms: diffie-hellman-group1-sha1, hostkeyalgorithms: ssh-dss-cert-v01@openssh.com, hostkeyalgorithms: ssh-dss. RC4, 3DES, MD5, 1024-bit key exchange and DSA are broken or close to it; CBC-mode ciphers, truncated MACs and SHA-1 key exchange have known weaknesses and little margin (some are still in the DEFAULT crypto policy of older releases for compatibility).
 </div>
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> sshd -T | grep -i -E '^(ciphers|macs|kexalgorithms|hostkeyalgorithms) '
@@ -2450,11 +2463,11 @@ disk_error_action = SUSPEND
 <div class="sum">AIDE is not installed. Without a file integrity tool, a replaced system binary or changed configuration file is only noticed by accident.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /usr/sbin/aide /var/lib/aide/aide.db.gz /var/lib/aide/aide.db 2&gt;&amp;1 | grep -v "No such"; grep -r -l aide /etc/cron.d /etc/cron.daily /etc/cron.weekly /etc/crontab /var/spool/cron 2&gt;/dev/null; systemctl is-enabled aidecheck.timer 2&gt;/dev/null
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /usr/sbin/aide /usr/bin/aide /var/lib/aide/aide.db.gz /var/lib/aide/aide.db 2&gt;&amp;1 | grep -v "No such"; grep -r -l aide /etc/cron.d /etc/cron.daily /etc/cron.weekly /etc/crontab /var/spool/cron 2&gt;/dev/null; systemctl is-enabled aidecheck.timer 2&gt;/dev/null
 </div><pre><span class="mu">(no output)</span>
 </pre><div class="rc">exit status 1</div></div>
 <h4>Suggested fix</h4>
-<div class="fix"><code class="c">dnf install aide</code>
+<div class="fix"><code class="c">yum install aide</code>
 <code class="c">aide --init &amp;&amp; mv /var/lib/aide/aide.db.new.gz /var/lib/aide/aide.db.gz</code>
 <span>Then schedule a regular 'aide --check' from cron or a systemd timer.</span>
 </div>
@@ -2469,9 +2482,9 @@ disk_error_action = SUSPEND
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> ls -l /var/log/wtmp /var/log/btmp /var/log/lastlog /var/run/utmp 2&gt;&amp;1
 </div><pre>-rw-------. 1 root utmp      0 Nov 11  2022 /var/log/btmp
--rw-r--r--. 1 root root 292292 Dec  3 12:00 /var/log/lastlog
--rw-rw-r--. 1 root utmp   4608 Dec  3 11:58 /var/log/wtmp
--rw-rw-r--. 1 root utmp   1536 Dec  3 11:58 /var/run/utmp
+-rw-r--r--. 1 root root 292292 Dec  3 12:02 /var/log/lastlog
+-rw-rw-r--. 1 root utmp   8064 Dec  3 13:16 /var/log/wtmp
+-rw-rw-r--. 1 root utmp   1536 Dec  3 13:16 /var/run/utmp
 </pre><div class="rc">exit status 0</div></div>
 </div>
 </details>
@@ -2543,7 +2556,7 @@ server 3.centos.pool.ntp.org iburst
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> df -P -l -x tmpfs -x devtmpfs -x squashfs -x overlay 2&gt;/dev/null
 </div><pre>Filesystem     1024-blocks   Used Available Capacity Mounted on
-/dev/vda1          8377344 886428   7490916      11% /
+/dev/vda1          8377344 886712   7490632      11% /
 </pre><div class="rc">exit status 0</div></div>
 </div>
 </details>
@@ -2577,7 +2590,7 @@ Fri Nov 11 21:50:10 2022 yum-utils-1.1.31-54.el7_8
 <div class="sum">gpgcheck is on globally and for every enabled repository.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> grep -H -E "^[[:space:]]*(gpgcheck|repo_gpgcheck|localpkg_gpgcheck)[[:space:]]*=" /etc/yum.conf /etc/dnf/dnf.conf 2&gt;/dev/null; awk 'FNR == 1 { id = "" } /^\[/ { id = $0; en[FILENAME id] = 1 } /^[[:space:]]*enabled[[:space:]]*=[[:space:]]*0/ { en[FILENAME id] = 0 } /^[[:space:]]*gpgcheck[[:space:]]*=[[:space:]]*0/ { bad[FILENAME id] = 1 } END { for (k in bad) if (en[k]) print "gpgcheck=0 in enabled repository: " k }' /etc/yum.repos.d/*.repo 2&gt;/dev/null
+<div class="ev"><div class="cl"><span class="pr">#</span> grep -H -E "^[[:space:]]*(gpgcheck|repo_gpgcheck|localpkg_gpgcheck|pkg_gpgcheck)[[:space:]]*=" /etc/yum.conf /etc/dnf/dnf.conf /etc/zypp/zypp.conf 2&gt;/dev/null; awk 'FNR == 1 { id = "" } /^\[/ { id = $0; en[FILENAME id] = 1 } /^[[:space:]]*enabled[[:space:]]*=[[:space:]]*0/ { en[FILENAME id] = 0 } /^[[:space:]]*gpgcheck[[:space:]]*=[[:space:]]*(0|no|off)/ { bad[FILENAME id] = 1 } END { for (k in bad) if (en[k]) print "gpgcheck=0 in enabled repository: " k }' $(ls /etc/yum.repos.d/*.repo /etc/zypp/repos.d/*.repo 2&gt;/dev/null) 2&gt;/dev/null
 </div><pre>/etc/yum.conf:gpgcheck=1
 </pre><div class="rc">exit status 0</div></div>
 </div>
@@ -2589,7 +2602,7 @@ Fri Nov 11 21:50:10 2022 yum-utils-1.1.31-54.el7_8
 <div class="sum">An enabled repository is fetched over plain HTTP or FTP (see output). Package signatures still protect the packages, but the metadata can be withheld or replayed so the host never learns about security updates.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> awk '/^\[/ { id = $0 } /^[[:space:]]*(baseurl|mirrorlist|metalink)[[:space:]]*=/ { u[FILENAME " " id] = $0 } /^[[:space:]]*enabled[[:space:]]*=[[:space:]]*0/ { off[FILENAME " " id] = 1 } END { for (k in u) if (!(k in off)) print k " " u[k] }' /etc/yum.repos.d/*.repo 2&gt;/dev/null | sed "s,/etc/yum.repos.d/,," | sort
+<div class="ev"><div class="cl"><span class="pr">#</span> awk '/^\[/ { id = $0 } /^[[:space:]]*(baseurl|mirrorlist|metalink)[[:space:]]*=/ { u[FILENAME " " id] = $0 } /^[[:space:]]*enabled[[:space:]]*=[[:space:]]*0/ { off[FILENAME " " id] = 1 } END { for (k in u) if (!(k in off)) print k " " u[k] }' $(ls /etc/yum.repos.d/*.repo /etc/zypp/repos.d/*.repo 2&gt;/dev/null) 2&gt;/dev/null | sed -e "s,/etc/yum.repos.d/,," -e "s,/etc/zypp/repos.d/,," | sort
 </div><pre>CentOS-Base.repo [base] mirrorlist=http://mirrorlist.centos.org/?release=$releasever&amp;arch=$basearch&amp;repo=os&amp;infra=$infra
 CentOS-Base.repo [extras] mirrorlist=http://mirrorlist.centos.org/?release=$releasever&amp;arch=$basearch&amp;repo=extras&amp;infra=$infra
 CentOS-Base.repo [updates] mirrorlist=http://mirrorlist.centos.org/?release=$releasever&amp;arch=$basearch&amp;repo=updates&amp;infra=$infra
@@ -2606,7 +2619,7 @@ CentOS-Base.repo [updates] mirrorlist=http://mirrorlist.centos.org/?release=$rel
 <div class="sum">No automatic update mechanism (dnf-automatic) is enabled. That is a valid choice where patching is done centrally, for example through Satellite or a scheduled maintenance process; otherwise consider enabling automatic installation of security errata.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> systemctl is-enabled dnf-automatic.timer dnf-automatic-install.timer dnf5-automatic.timer yum-cron.service 2&gt;&amp;1; grep -H -E "^[[:space:]]*(upgrade_type|apply_updates)" /etc/dnf/automatic.conf /etc/yum/yum-cron.conf 2&gt;/dev/null
+<div class="ev"><div class="cl"><span class="pr">#</span> systemctl is-enabled dnf-automatic.timer dnf-automatic-install.timer dnf5-automatic.timer yum-cron.service os-update.timer transactional-update.timer 2&gt;&amp;1; grep -H -E "^[[:space:]]*(upgrade_type|apply_updates)" /etc/dnf/automatic.conf /etc/yum/yum-cron.conf 2&gt;/dev/null
 </div><pre>Failed to get unit file state for dnf-automatic.timer: No such file or directory
 </pre><div class="rc">exit status 2</div></div>
 </div>
@@ -2672,9 +2685,9 @@ CentOS-Base.repo [updates] mirrorlist=http://mirrorlist.centos.org/?release=$rel
 </div>
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> printf "%s\n" /run/sudo /run/sudo/ts /var/run/sudo/ts /var/db/sudo /var/db/sudo/ts /var/lib/sudo /var/lib/sudo/ts | lsl
-</div><pre>drwx--x--x. 3 root root 60 Dec  3 11:58 /run/sudo
-drwx------. 2 root root 40 Dec  3 11:58 /run/sudo/ts
-drwx------. 2 root root 40 Dec  3 11:58 /var/run/sudo/ts
+</div><pre>drwx--x--x. 3 root root 60 Dec  3 13:15 /run/sudo
+drwx------. 2 root root 40 Dec  3 13:15 /run/sudo/ts
+drwx------. 2 root root 40 Dec  3 13:15 /var/run/sudo/ts
 drwx------. 3 root root 22 Nov 11  2022 /var/db/sudo
 </pre><div class="rc">exit status 2</div></div>
 <div class="ev"><div class="cl"><span class="pr">#</span> sudoers_files | while read f; do grep -v "^[[:space:]]*#" "$f" | grep -E "!tty_tickets|timestamp_timeout[[:space:]]*=[[:space:]]*-|timestamp_type[[:space:]]*=[[:space:]]*global"; done
@@ -2689,7 +2702,7 @@ drwx------. 3 root root 22 Nov 11  2022 /var/db/sudo
 <div class="sum">No locally added polkit rule grants actions without authentication, and the polkit directories can only be changed by root.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> grep -l -E "polkit\.Result\.YES|ResultAny=yes|ResultActive=yes|ResultInactive=yes" /etc/polkit-1/rules.d/*.rules /etc/polkit-1/localauthority/*/*.pkla /var/lib/polkit-1/localauthority/*/*.pkla 2&gt;/dev/null; printf "%s\n" /etc/polkit-1 /etc/polkit-1/rules.d /usr/share/polkit-1/rules.d /usr/share/polkit-1/actions | parents | lsl | risky | grep -v " polkitd "
+<div class="ev"><div class="cl"><span class="pr">#</span> grep -l -E "polkit\.Result\.YES|ResultAny=yes|ResultActive=yes|ResultInactive=yes" /etc/polkit-1/rules.d/*.rules /etc/polkit-1/localauthority/*/*.pkla 2&gt;/dev/null; printf "%s\n" /etc/polkit-1 /etc/polkit-1/rules.d /usr/share/polkit-1/rules.d /usr/share/polkit-1/actions | parents | lsl | risky | grep -v " polkitd "
 </div><pre><span class="mu">(no output)</span>
 </pre><div class="rc">exit status 1</div></div>
 </div>
@@ -2713,7 +2726,7 @@ drwx------. 3 root root 22 Nov 11  2022 /var/db/sudo
 <div class="sum">Every path named in the system crontabs and root's crontab, and each parent directory, can only be changed by root.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> ( cat /etc/crontab /etc/anacrontab /etc/cron.d/* /var/spool/cron/root 2&gt;/dev/null | grep -v -E "^[[:space:]]*(#|$)"; ls -d /etc/cron.hourly/* /etc/cron.daily/* /etc/cron.weekly/* /etc/cron.monthly/* /etc/cron.d/* 2&gt;/dev/null ) | abspaths | parents | lsl | risky
+<div class="ev"><div class="cl"><span class="pr">#</span> ( cat /etc/crontab /etc/anacrontab /etc/cron.d/* /var/spool/cron/root /var/spool/cron/tabs/root 2&gt;/dev/null | grep -v -E "^[[:space:]]*(#|$)"; ls -d /etc/cron.hourly/* /etc/cron.daily/* /etc/cron.weekly/* /etc/cron.monthly/* /etc/cron.d/* 2&gt;/dev/null ) | abspaths | parents | lsl | risky
 </div><pre><span class="mu">(no output)</span>
 </pre><div class="rc">exit status 0</div></div>
 </div>
@@ -2725,7 +2738,7 @@ drwx------. 3 root root 22 Nov 11  2022 /var/db/sudo
 <div class="sum">No root cron job passes a wildcard to an archive, copy or ownership command.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> ( cat /etc/crontab /etc/anacrontab /etc/cron.d/* /var/spool/cron/root 2&gt;/dev/null | grep -v -E "^[[:space:]]*(#|$)" ) | grep -E '(tar|cpio|chown|chmod|chgrp|rsync|zip|scp) [^|;&amp;]*\*' | grep -v -E '^[[:space:]]*[A-Z_]+='
+<div class="ev"><div class="cl"><span class="pr">#</span> ( cat /etc/crontab /etc/anacrontab /etc/cron.d/* /var/spool/cron/root /var/spool/cron/tabs/root 2&gt;/dev/null | grep -v -E "^[[:space:]]*(#|$)" ) | grep -E '(tar|cpio|chown|chmod|chgrp|rsync|zip|scp) [^|;&amp;]*\*' | grep -v -E '^[[:space:]]*[A-Z_]+='
 </div><pre><span class="mu">(no output)</span>
 </pre><div class="rc">exit status 1</div></div>
 </div>
@@ -2871,10 +2884,10 @@ drwx------. 3 root root 22 Nov 11  2022 /var/db/sudo
 <div class="sum">The library search paths recorded in setuid/setgid programs are absolute and point to directories only root can change.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> suid_files | awk '{ print $11 }' | while read f; do readelf -d "$f" 2&gt;/dev/null | awk -v f="$f" '/\((RPATH|RUNPATH)\)/ { v = $0; sub(/.*\[/, "", v); sub(/\].*/, "", v); print f ": " v }'; done | sort -u &gt; /var/tmp/ra/out/.rhaudit.19318.20261203-120237/rp; awk '{ n = split($NF, d, ":"); for (i = 1; i &lt;= n; i++) if (d[i] !~ /^[\/$]/) { print; break } }' /var/tmp/ra/out/.rhaudit.19318.20261203-120237/rp
+<div class="ev"><div class="cl"><span class="pr">#</span> suid_files | awk '{ print $11 }' | while read f; do readelf -d "$f" 2&gt;/dev/null | awk -v f="$f" '/\((RPATH|RUNPATH)\)/ { v = $0; sub(/.*\[/, "", v); sub(/\].*/, "", v); print f ": " v }'; done | sort -u &gt; /var/tmp/ra/out/.rhaudit.1363.20261203-131622/rp; awk '{ n = split($NF, d, ":"); for (i = 1; i &lt;= n; i++) if (d[i] !~ /^[\/$]/) { print; break } }' /var/tmp/ra/out/.rhaudit.1363.20261203-131622/rp
 </div><pre><span class="mu">(no output)</span>
 </pre><div class="rc">exit status 0</div></div>
-<div class="ev"><div class="cl"><span class="pr">#</span> awk '{ print $NF }' /var/tmp/ra/out/.rhaudit.19318.20261203-120237/rp | tr ':' '\012' | grep '^/' | sort -u | parents | lsl | risky
+<div class="ev"><div class="cl"><span class="pr">#</span> awk '{ print $NF }' /var/tmp/ra/out/.rhaudit.1363.20261203-131622/rp | tr ':' '\012' | grep '^/' | sort -u | parents | lsl | risky
 </div><pre><span class="mu">(no output)</span>
 </pre><div class="rc">exit status 0</div></div>
 </div>
@@ -2886,7 +2899,7 @@ drwx------. 3 root root 22 Nov 11  2022 /var/db/sudo
 <div class="sum">5 file(s) carry capabilities, none of them root-equivalent (typically cap_net_raw or cap_net_bind_service on network tools). Listed for review.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> nice -n 19 getcap -r / 2&gt;/dev/null | grep -v -E '^/(proc|sys|var/lib/docker|var/lib/containers)/'
+<div class="ev"><div class="cl"><span class="pr">#</span> nice -n 19 getcap -r / 2&gt;/dev/null | grep -v -E '^/(proc|sys|snap|var/lib/snapd|var/lib/docker|var/lib/containers)/'
 </div><pre>/usr/bin/newgidmap = cap_setgid+ep
 /usr/bin/newuidmap = cap_setuid+ep
 /usr/bin/ping = cap_net_admin,cap_net_raw+p
@@ -2903,8 +2916,8 @@ drwx------. 3 root root 22 Nov 11  2022 /var/db/sudo
 </div>
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> ls -lL /dev/mem /dev/kmem /dev/port 2&gt;/dev/null; ls -l /dev 2&gt;/dev/null | awk '$1 ~ /^b/ &amp;&amp; $NF !~ /^(loop|ram|sr|fd)/ { print $1, $3, $4 }' | sort | uniq -c
-</div><pre>crw-r-----. 1 root kmem 1, 1 Dec  3 11:58 /dev/mem
-crw-r-----. 1 root kmem 1, 4 Dec  3 11:58 /dev/port
+</div><pre>crw-r-----. 1 root kmem 1, 1 Dec  3 13:15 /dev/mem
+crw-r-----. 1 root kmem 1, 4 Dec  3 13:15 /dev/port
       2 brw-rw----. root disk
 </pre><div class="rc">exit status 0</div></div>
 </div>
@@ -2994,7 +3007,7 @@ crw-r-----. 1 root kmem 1, 4 Dec  3 11:58 /dev/port
 <div class="sum">Kickstart or cloud-init files containing account passwords or hashes remain on the system, readable by root only (see output). They are no longer needed after installation; the same password is often used on every host built from that profile.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> for f in /root/anaconda-ks.cfg /root/original-ks.cfg /root/initial-setup-ks.cfg /root/ks.cfg /tmp/ks.cfg /var/log/anaconda/ks-script*.log /root/cloud-init*.cfg /etc/cloud/cloud.cfg.d/*.cfg /var/lib/cloud/instance/user-data.txt; do [ -f "$f" ] &amp;&amp; grep -c -i -E "^[[:space:]]*(rootpw|user .*--password|bootloader .*--password)|passwd:|password:|chpasswd" "$f" /dev/null; done 2&gt;/dev/null | grep -v ":0$"
+<div class="ev"><div class="cl"><span class="pr">#</span> for f in /root/anaconda-ks.cfg /root/original-ks.cfg /root/initial-setup-ks.cfg /root/ks.cfg /tmp/ks.cfg /var/log/anaconda/ks-script*.log /root/autoinst.xml /root/autoyast.xml /var/adm/autoinstall/cache/*.xml /root/cloud-init*.cfg /etc/cloud/cloud.cfg.d/*.cfg /var/lib/cloud/instance/user-data.txt; do [ -f "$f" ] &amp;&amp; grep -c -i -E "^[[:space:]]*(rootpw|user .*--password|bootloader .*--password)|passwd:|password:|chpasswd|&lt;user_password" "$f" /dev/null; done 2&gt;/dev/null | grep -v ":0$"
 </div><pre>/root/anaconda-ks.cfg:2
 /root/original-ks.cfg:2
 /var/log/anaconda/ks-script-TEBs83.log:2
@@ -3003,7 +3016,7 @@ crw-r-----. 1 root kmem 1, 4 Dec  3 11:58 /dev/port
 <div class="ev"><div class="cl"><span class="pr">#</span> ls -l /root/anaconda-ks.cfg /root/original-ks.cfg /var/log/anaconda/ks-script-TEBs83.log /var/lib/cloud/instance/user-data.txt 
 </div><pre>-rw-------. 1 root root 6880 Nov 11  2022 /root/anaconda-ks.cfg
 -rw-------. 1 root root 6587 Nov 11  2022 /root/original-ks.cfg
--rw-------. 1 root root  375 Dec  3 11:58 /var/lib/cloud/instance/user-data.txt
+-rw-------. 1 root root  375 Dec  3 13:16 /var/lib/cloud/instance/user-data.txt
 -rw-------. 1 root root 8660 Nov 11  2022 /var/log/anaconda/ks-script-TEBs83.log
 </pre><div class="rc">exit status 0</div></div>
 </div>
@@ -3112,7 +3125,7 @@ drwxr-xr-x. 2 root root      6 Mar 28  2022 /etc/pki/tls/private
 CentOS Linux release 7.9.2009 (Core)
 </pre><div class="rc">exit status 0</div></div>
 <h4>Suggested fix</h4>
-<div class="fix"><code class="c">dnf upgrade kernel</code>
+<div class="fix"><code class="c">yum update kernel</code>
 <span>then reboot at a maintenance window.</span>
 </div>
 </div>
@@ -3248,7 +3261,7 @@ CentOS Linux release 7.9.2009 (Core)
 </div><pre>3.10.0-1160.80.1.el7.x86_64
 </pre><div class="rc">exit status 0</div></div>
 <h4>Suggested fix</h4>
-<div class="fix"><code class="c">dnf upgrade kernel</code>
+<div class="fix"><code class="c">yum update kernel</code>
 <span>then reboot into the new kernel.</span>
 </div>
 </div>
@@ -3264,7 +3277,7 @@ CentOS Linux release 7.9.2009 (Core)
 </div><pre>3.10.0-1160.80.1.el7.x86_64
 </pre><div class="rc">exit status 0</div></div>
 <h4>Suggested fix</h4>
-<div class="fix"><code class="c">dnf upgrade kernel</code>
+<div class="fix"><code class="c">yum update kernel</code>
 <span>then reboot into the new kernel.</span>
 </div>
 </div>
@@ -3280,7 +3293,7 @@ CentOS Linux release 7.9.2009 (Core)
 </div><pre>3.10.0-1160.80.1.el7.x86_64
 </pre><div class="rc">exit status 0</div></div>
 <h4>Suggested fix</h4>
-<div class="fix"><code class="c">dnf upgrade kernel</code>
+<div class="fix"><code class="c">yum update kernel</code>
 <span>then reboot into the new kernel.</span>
 </div>
 </div>
@@ -3296,7 +3309,7 @@ CentOS Linux release 7.9.2009 (Core)
 </div><pre>3.10.0-1160.80.1.el7.x86_64
 </pre><div class="rc">exit status 0</div></div>
 <h4>Suggested fix</h4>
-<div class="fix"><code class="c">dnf upgrade kernel</code>
+<div class="fix"><code class="c">yum update kernel</code>
 <span>then reboot into the new kernel.</span>
 </div>
 </div>
@@ -3348,7 +3361,7 @@ CentOS Linux release 7.9.2009 (Core)
 </div><pre>sudo-1.8.23-10.el7_9.2.x86_64
 </pre><div class="rc">exit status 0</div></div>
 <h4>Suggested fix</h4>
-<div class="fix"><code class="c">dnf upgrade sudo</code>
+<div class="fix"><code class="c">yum update sudo</code>
 </div>
 </div>
 </details>
