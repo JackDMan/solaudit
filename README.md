@@ -2,7 +2,7 @@
 
 A read-only, offline security audit for Oracle Solaris 10 and 11, in the spirit of [Lynis](https://github.com/CISOfy/lynis).
 
-It is a single `ksh` script with no dependencies. It runs around 210 checks, including local privilege escalation paths and known vulnerabilities (CVEs), and writes one self-contained HTML report. For every check the report shows:
+It is a single `ksh` script with no dependencies. It runs around 220 checks, including local privilege escalation paths and known vulnerabilities (CVEs), and writes one self-contained HTML report. For every check the report shows:
 
 - the exact command(s) that were run
 - their output
@@ -47,7 +47,7 @@ The output directory must already exist. A standard run takes about four minutes
 When it finishes it prints a summary and the report path:
 
 ```
-Checks: 216   High: 8   Medium: 16   Low: 57   Passed: 123   Info: 11   Skipped: 1
+Checks: 220   High: 8   Medium: 16   Low: 58   Passed: 126   Info: 11   Skipped: 1
 Hardening index: 81 / 100
 Report written to: /var/tmp/audit/solaudit-myhost-20261201-171502.html
 ```
@@ -153,18 +153,18 @@ These checks look for ways a local user could become root. They cover the ground
 
 | Area | What is checked |
 |---|---|
-| sudo | Rules for programs that can start a shell or overwrite files, wildcards, `!` exclusions, kept environment variables; sudoers files and permitted programs that a non-root user can modify |
+| sudo | Rules for programs that can start a shell or overwrite files, wildcards, `!` exclusions, kept environment variables; sudoers files and permitted programs that a non-root user can modify; a writable ticket directory or tickets shared between terminals |
 | RBAC and privileges | Programs in `exec_attr` that a non-root user can modify; rights granted to every user in `policy.conf`; accounts with root-equivalent privileges such as `file_dac_write` or `proc_owner` |
 | Running processes | Executables of root processes, and their parent directories, that a non-root user can modify |
 | cron and log rotation | Every path in root's crontab and `logadm.conf`, including parent directories; files in `/tmp`; wildcards passed to tar, chown, rsync and similar |
-| Search paths and libraries | Writable or relative directories on root's `PATH`; writable library directories; `LD_*` variables in start-up files; with `--deep`, unsafe `RPATH`/`RUNPATH` in setuid programs |
+| Search paths and libraries | Writable or relative directories on root's `PATH`; writable library directories; writable Perl and Python module directories; `LD_*` variables in start-up files; with `--deep`, unsafe `RPATH`/`RUNPATH` in setuid programs |
 | Services and boot | SMF method programs, the SMF repository, manifests, `/etc/inittab` and `inetd.conf` programs |
 | Setuid programs (`--deep`) | Writable setuid files, setuid shells, interpreters and scripts, and setuid files that no package delivered |
 | Kernel and devices | Kernel modules and `/etc/system`; raw disk and kernel memory devices; regular accounts in the `sys` group, which can read raw disks |
 | Zones | Zone paths open to global-zone users |
-| Credentials | Readable shell histories and histories containing passwords, stored credentials in home directories, installation files with password hashes, Kerberos keytabs, LDAP and IPsec secrets, passwords in world-readable files under `/etc` |
+| Credentials | Readable shell histories and histories containing passwords, stored credentials in home directories, installation files with password hashes, Kerberos keytabs, LDAP and IPsec secrets, passwords in world-readable files under `/etc`; access control lists that let other users read the shadow file or key files; root's `screen` and `tmux` sessions |
 
-For every file checked, the script also checks each parent directory, because a user who can write to a directory can replace the file inside it.
+For every file checked, the script also checks each parent directory, because a user who can write to a directory can replace the file inside it. The write test reads access control lists as well as permission bits (ZFS and UFS), so a root-owned file that an ACL lets another user modify is reported.
 
 ### Known vulnerabilities
 

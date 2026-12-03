@@ -366,11 +366,45 @@ lsl() { while read ll_p; do ls -ldL "$ll_p" 2>/dev/null; done; }
 parents() {
   nawk '/^\// { p = $0; sub(/\/+$/, "", p); while (p != "") { print p; sub(/\/[^\/]*$/, "", p) } print "/" }' | sort -u
 }
+# acl_who w|r PATH: users and groups, other than root (and the groups root,
+# sys and bin), that an access control list lets write (w) or read (r) PATH.
+# Understands both ZFS/NFSv4 ACLs (ls -dV) and UFS POSIX ACLs (getfacl).
+acl_who() {
+  {
+    ls -dV "$2" 2>/dev/null | nawk -F: -v m="$1" 'NF >= 5 && $NF == "allow" {
+      t = $1; gsub(/[ \t]/, "", t); if (t != "user" && t != "group") next
+      if (t == "user" && $2 == "root") next
+      if (t == "group" && ($2 == "root" || $2 == "sys" || $2 == "bin")) next
+      p = $3
+      if (m == "w" && (substr(p,2,1) == "w" || substr(p,4,1) == "p" || substr(p,12,1) == "C" || substr(p,13,1) == "o")) print t ":" $2
+      if (m == "r" && substr(p,1,1) == "r") print t ":" $2
+    }'
+    getfacl "$2" 2>/dev/null | nawk -F: -v m="$1" '($1 == "user" || $1 == "group") && $2 != "" {
+      if ($1 == "user" && $2 == "root") next
+      if ($1 == "group" && ($2 == "root" || $2 == "sys" || $2 == "bin")) next
+      p = $3; e = $0; if (sub(/.*#effective:/, "", e)) p = e
+      if (p ~ m) print $1 ":" $2
+    }'
+  } | sort -u | tr '\012' ' '
+}
 # risky: keep the "ls -l" lines of files a non-root user could change: not
-# owned by root, writable by others, or writable by a group other than
-# root, sys or bin (membership of those groups is judged by ESC-061).
+# owned by root, writable by others, writable by a group other than root, sys
+# or bin (membership of those groups is judged by ESC-061), or carrying an
+# access control list (a "+" after the mode) that gives someone write access.
 risky() {
-  nawk '$1 ~ /^[-dbcps]/ && ($3 != "root" || substr($1,9,1) == "w" || (substr($1,6,1) == "w" && $4 != "root" && $4 != "sys" && $4 != "bin"))'
+  nawk '$1 ~ /^[-dbcps]/ {
+    if ($3 != "root" || substr($1,9,1) == "w" || (substr($1,6,1) == "w" && $4 != "root" && $4 != "sys" && $4 != "bin")) print
+    else if ($1 ~ /\+$/) print "ACL?" $0
+  }' | while read -r rk_l; do
+    case "$rk_l" in
+      "ACL?"*)
+        rk_l=${rk_l#"ACL?"}
+        rk_w=$(acl_who w "${rk_l##* }")
+        if [ -n "$rk_w" ]; then printf '%s   [ACL gives write access to: %s]\n' "$rk_l" "$rk_w"; fi ;;
+      *) printf '%s\n' "$rk_l" ;;
+    esac
+  done
+  return 0
 }
 # go_read: keep the "ls -l" lines of files readable by group or others.
 go_read() { nawk '$1 ~ /^-/ && (substr($1,5,1) == "r" || substr($1,8,1) == "r")'; }
@@ -1421,6 +1455,28 @@ if need_root; then
   fi
 fi
 
+begin ESC-003 "$CAT" "sudo: authentication tickets"
+if need_root; then
+  if [ -z "$(sudoers_files)" ]; then
+    result PASS "sudo is not configured on this host (no sudoers file found)." ""
+  else
+    cmd 'printf "%s\n" /var/run/sudo /var/run/sudo/ts /run/sudo/ts /var/db/sudo /var/db/sudo/ts /var/lib/sudo /var/lib/sudo/ts /var/adm/sudo /var/opt/csw/sudo | lsl'
+    nawk '$1 ~ /^d/ && ($3 != "root" || substr($1,6,1) == "w" || substr($1,9,1) == "w") { print $NF }' "$O" > "$TMP/l"
+    cmd 'sudoers_files | while read f; do grep -v "^[[:space:]]*#" "$f" | egrep "!tty_tickets|timestamp_timeout[[:space:]]*=[[:space:]]*-|timestamp_type[[:space:]]*=[[:space:]]*global"; done'
+    if [ -s "$TMP/l" ]; then
+      result HIGH "The directory where sudo records who has recently authenticated can be modified by a non-root user: $(oneline "$TMP/l"). A user who can create or alter a ticket there runs sudo commands without knowing any password." \
+"$ chown root <directory>
+$ chmod 700 <directory>"
+    elif [ -s "$O" ]; then
+      result MEDIUM "sudoers weakens the authentication ticket (see second output): tickets shared between terminals (!tty_tickets or timestamp_type=global) or tickets that never expire (negative timestamp_timeout). Any process running as that user, in any session, can then use sudo without the password after the user has authenticated once." \
+"Remove these settings to return to per-terminal tickets that expire after a few minutes. Edit with visudo:
+$ visudo"
+    else
+      result PASS "sudo's ticket directory is writable by root only, and sudoers keeps per-terminal tickets that expire." ""
+    fi
+  fi
+fi
+
 begin ESC-010 "$CAT" "RBAC: programs run with privilege are protected"
 cmd 'cat /etc/security/exec_attr /etc/security/exec_attr.d/* 2>/dev/null | nawk -F: '\''!/^#/ && $6 ~ /^\// && $7 ~ /(uid|gid|privs)=/ { p = $6; sub(/\/\*$/, "", p); print p }'\'' | parents | lsl | risky' 300
 if [ -s "$O" ]; then
@@ -1536,6 +1592,25 @@ $ chown root <directory>"
   fi
 else
   result SKIP "/etc/logadm.conf does not exist." ""
+fi
+
+begin ESC-034 "$CAT" "Module search paths of Perl and Python"
+# Python is started with -B so that it cannot write compiled (.pyc) files; a
+# Python too old to know -B fails and is simply not examined.
+cmd 'for p in /usr/bin/perl /usr/perl5/bin/perl /usr/local/bin/perl; do [ -x $p ] && $p -e '\''print join("\n", @INC), "\n"'\'' 2>/dev/null; done; for p in /usr/bin/python /usr/bin/python2 /usr/bin/python3 /usr/local/bin/python3; do [ -x $p ] && $p -B -E -c '\''import sys; print("\n".join(sys.path))'\'' 2>/dev/null; done' 120
+if [ ! -s "$O" ]; then
+  result PASS "No Perl or Python interpreter was found in the standard locations (or none could report its search path)." ""
+else
+  e_dot=$(grep -c '^\.$' "$O")
+  cmd "( $C_CMD ) | grep '^/' | sort -u | parents | lsl | risky" 180
+  if [ -s "$O" ]; then
+    result HIGH "$(olines) directory(ies) from which Perl or Python load modules can be modified by a non-root user (see second output). Root runs many Perl and Python scripts (package tools, cron jobs, service methods); a module planted in such a directory is loaded and run as root." "$E_FIXOWN"
+  elif [ "$e_dot" -gt 0 ]; then
+    result LOW "Perl searches the current directory ('.') for modules, as every Perl before 5.26 does. A root-run Perl script started in a directory another user can write to, such as /tmp, may load a module planted there (CVE-2016-1238)." \
+"Do not run Perl scripts as root from shared directories; have root's scripts change to a safe directory first. A current Perl (5.26 or later) no longer searches '.'."
+  else
+    result PASS "Every directory on the Perl and Python module search paths, and each parent directory, can only be changed by root." ""
+  fi
 fi
 
 begin ESC-040 "$CAT" "Programs started by SMF services are protected"
@@ -1754,6 +1829,35 @@ elif [ -s "$O" ]; then
   result PASS "The system credential stores present on this host are owned by root and closed to other users." ""
 else
   result PASS "None of the checked system credential stores (Kerberos keytab, LDAP client credential, IPsec keys, PPP secrets) exist on this host." ""
+fi
+
+begin ESC-095 "$CAT" "Access control lists on password and key files"
+if need_root; then
+  cmd 'for f in /etc/shadow /etc/security/passhistory /etc/sudoers /usr/local/etc/sudoers /etc/svc/repository.db /etc/krb5/krb5.keytab /var/ldap/ldap_client_cred /etc/inet/secret/ike.preshared /etc/inet/secret/ipseckeys /etc/ssh/ssh_host_rsa_key /etc/ssh/ssh_host_dsa_key /etc/ssh/ssh_host_ecdsa_key /etc/ssh/ssh_host_ed25519_key '"$E_RH"'/.ssh/id_rsa '"$E_RH"'/.ssh/id_dsa '"$E_RH"'/.ssh/id_ecdsa '"$E_RH"'/.ssh/id_ed25519; do [ -f "$f" ] && w=`acl_who r "$f"` && [ -n "$w" ] && echo "$f: readable through its ACL by $w"; done'
+  if [ -s "$O" ]; then
+    result HIGH "$(olines) file(s) holding password hashes or private keys carry an access control list that lets other users or groups read them (see output). The ordinary permission bits look correct, so this is easy to overlook; 'ls -l' shows only a '+' after the mode." \
+"Remove the extra entries. On ZFS, strip the ACL back to the permission bits; on UFS, delete it:
+$ chmod A- <file>
+$ setfacl -d user:<name> <file>"
+  else
+    result PASS "No access control list gives other users or groups read access to the shadow file, the SMF repository, host keys or other key files." ""
+  fi
+fi
+
+begin ESC-096 "$CAT" "Shared terminal sessions of root (screen, tmux)"
+if need_root; then
+  cmd 'ls -ldL /tmp/tmux-0 /tmp/tmux-0/* /tmp/screens/S-root /tmp/screens/S-root/* /tmp/uscreens/S-root /tmp/uscreens/S-root/* /var/run/screen/S-root /var/run/screen/S-root/* '"$E_RH"'/.screen '"$E_RH"'/.screen/* 2>/dev/null'
+  nawk '$3 != "root" || ($1 ~ /^d/ && substr($1,5,6) != "------") { print $NF }' "$O" > "$TMP/l"
+  if [ -s "$TMP/l" ]; then
+    result HIGH "A screen or tmux session of root is reachable by other users: $(oneline "$TMP/l"). Whoever can open the session socket can attach to root's terminal and type commands as root." \
+"Close the session, or restrict it:
+$ chmod 700 <directory>
+$ chmod 600 <socket>"
+  elif [ -s "$O" ]; then
+    result INFO "root has $(nawk '$1 !~ /^d/' "$O" | nawk 'END { print NR }') detached screen or tmux session(s), reachable by root only. A session left open stays usable by anyone who later gains root's terminal; close sessions that are no longer needed." ""
+  else
+    result PASS "root has no screen or tmux session sockets." ""
+  fi
 fi
 
 begin ESC-101 "$CAT" "Setuid programs allowed on user-writable filesystems"
@@ -3467,7 +3571,7 @@ cat "$BODY"
 cat <<'EOF_FOOT'
 <footer>
 <p><strong>How this report was produced.</strong> Every command listed under "Commands run and output" was executed exactly as shown, with standard input closed and under a timeout. Only commands that display state were used; no configuration, service or file on the system was changed, and no network connection was initiated. Commands under "Suggested fix" were <em>not</em> run: they are proposals to review, test and apply through your normal change process.</p>
-<p><code>local_homes</code> in a command stands for the list of home directories from /etc/passwd that are on local storage (directories under NFS or autofs mount points are left out so the automounter is not triggered); <code>local_homes 100</code> limits it to root and accounts with UID 100 or higher. <code>cert_files</code> lists certificate files (*.crt, *.cer, *.cert, *.pem) under /etc outside the bundled CA trust stores and CA bundle files, and <code>cert_info</code> prints one line per certificate using <code>openssl x509 -noout -text</code> and <code>-checkend</code>. In the privilege-escalation checks, <code>parents</code> adds every parent directory of each path, <code>lsl</code> runs <code>ls -ldL</code> on each path, and <code>risky</code> keeps the entries a non-root user could change (not owned by root, writable by others, or writable by a group other than root, sys or bin); <code>abspaths</code> extracts the absolute paths from a text, <code>go_read</code> keeps files readable by group or others, <code>sudoers_files</code> lists the sudoers files present, and <code>suid_files</code> lists the setuid/setgid files found by the deep scan. Long outputs are truncated in this report. Password hashes and SNMP community strings are never included.</p>
+<p><code>local_homes</code> in a command stands for the list of home directories from /etc/passwd that are on local storage (directories under NFS or autofs mount points are left out so the automounter is not triggered); <code>local_homes 100</code> limits it to root and accounts with UID 100 or higher. <code>cert_files</code> lists certificate files (*.crt, *.cer, *.cert, *.pem) under /etc outside the bundled CA trust stores and CA bundle files, and <code>cert_info</code> prints one line per certificate using <code>openssl x509 -noout -text</code> and <code>-checkend</code>. In the privilege-escalation checks, <code>parents</code> adds every parent directory of each path, <code>lsl</code> runs <code>ls -ldL</code> on each path, and <code>risky</code> keeps the entries a non-root user could change (not owned by root, writable by others, writable by a group other than root, sys or bin, or carrying an access control list that gives another user or group write access, which <code>acl_who</code> reads with <code>ls -dV</code> and <code>getfacl</code>); <code>abspaths</code> extracts the absolute paths from a text, <code>go_read</code> keeps files readable by group or others, <code>sudoers_files</code> lists the sudoers files present, and <code>suid_files</code> lists the setuid/setgid files found by the deep scan. Long outputs are truncated in this report. Password hashes and SNMP community strings are never included.</p>
 <p>This report contains account names, network settings and security weaknesses of the host. Treat it as confidential.</p>
 </footer>
 </div>

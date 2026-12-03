@@ -72,21 +72,21 @@ footer{margin-top:40px;font-size:13px;color:var(--mu)}
 <dt>Zone</dt><dd>global</dd>
 <dt>Run as</dt><dd>root</dd>
 <dt>Mode</dt><dd>standard + deep filesystem scan</dd>
-<dt>Started</dt><dd>2026-12-03 10:55:07 GMT</dd>
-<dt>Finished</dt><dd>2026-12-03 10:59:18 GMT</dd>
-<dt>Checks / commands</dt><dd>216 checks, 239 commands executed</dd>
+<dt>Started</dt><dd>2026-12-03 11:13:13 GMT</dd>
+<dt>Finished</dt><dd>2026-12-03 11:17:36 GMT</dd>
+<dt>Checks / commands</dt><dd>220 checks, 243 commands executed</dd>
 </dl></div>
 <div class="card c-pass"><div class="idx"><div><b>81</b> / 100</div><div class="bar"><i style="width:81%"></i></div></div>
 <p class="note">Hardening index: share of points earned by the scored checks (a passed check earns 3 points; a LOW, MEDIUM or HIGH issue loses 1, 2 or 3). INFO and SKIPPED checks are not scored. It is an indicator for tracking progress between runs, not a compliance statement.</p></div>
 <div class="tiles">
 <div class="tile c-high"><b>8</b><span>High</span></div>
 <div class="tile c-medium"><b>16</b><span>Medium</span></div>
-<div class="tile c-low"><b>57</b><span>Low</span></div>
-<div class="tile c-pass"><b>123</b><span>Passed</span></div>
+<div class="tile c-low"><b>58</b><span>Low</span></div>
+<div class="tile c-pass"><b>126</b><span>Passed</span></div>
 <div class="tile c-info"><b>11</b><span>Info</span></div>
 <div class="tile c-skip"><b>1</b><span>Skipped</span></div>
 </div>
-<h2>Issues found (81)</h2>
+<h2>Issues found (82)</h2>
 <div class="card scroll"><table><thead><tr><th>Severity</th><th>Check</th><th>Area</th><th>Issue</th></tr></thead><tbody>
 <tr><td><span class="b b-high">HIGH</span></td><td><a href="#AUTH-005">AUTH-005</a></td><td>Accounts and authentication</td><td>Default password hashing algorithm</td></tr>
 <tr><td><span class="b b-high">HIGH</span></td><td><a href="#SSH-002">SSH-002</a></td><td>SSH</td><td>sshd_config: PermitRootLogin</td></tr>
@@ -128,6 +128,7 @@ footer{margin-top:40px;font-size:13px;color:var(--mu)}
 <tr><td><span class="b b-low">LOW</span></td><td><a href="#AUTH-032">AUTH-032</a></td><td>Accounts and authentication</td><td>Inactive accounts are locked automatically</td></tr>
 <tr><td><span class="b b-low">LOW</span></td><td><a href="#AUTH-039">AUTH-039</a></td><td>Accounts and authentication</td><td>root home directory</td></tr>
 <tr><td><span class="b b-low">LOW</span></td><td><a href="#AUTH-041">AUTH-041</a></td><td>Accounts and authentication</td><td>System accounts are denied FTP access</td></tr>
+<tr><td><span class="b b-low">LOW</span></td><td><a href="#ESC-034">ESC-034</a></td><td>Privilege escalation paths</td><td>Module search paths of Perl and Python</td></tr>
 <tr><td><span class="b b-low">LOW</span></td><td><a href="#ESC-101">ESC-101</a></td><td>Privilege escalation paths</td><td>Setuid programs allowed on user-writable filesystems</td></tr>
 <tr><td><span class="b b-low">LOW</span></td><td><a href="#NET-104">NET-104</a></td><td>Network</td><td>Network parameter ip_respond_to_echo_broadcast</td></tr>
 <tr><td><span class="b b-low">LOW</span></td><td><a href="#NET-110">NET-110</a></td><td>Network</td><td>Network parameter ip_send_redirects</td></tr>
@@ -225,7 +226,7 @@ footer{margin-top:40px;font-size:13px;color:var(--mu)}
 </div>
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> uptime
-</div><pre> 10:55am  up 17 min(s),  0 users,  load average: 0.02, 0.04, 0.06
+</div><pre> 11:13am  up 4 min(s),  0 users,  load average: 0.08, 0.17, 0.09
 </pre><div class="rc">exit status 0</div></div>
 </div>
 </details>
@@ -896,7 +897,7 @@ netgroup:   files
 </div>
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> local_homes 100 | while read d; do ls -ldL "$d"; done
-</div><pre>drwxr-xr-x  24 root     root         512 Dec  3 10:38 /
+</div><pre>drwxr-xr-x  24 root     root         512 Dec  3 11:08 /
 </pre><div class="rc">exit status 0</div></div>
 </div>
 </details>
@@ -1027,7 +1028,7 @@ svctag
 </div>
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> ls -lLd /etc/passwd /etc/shadow /etc/group /etc/system /etc/vfstab /etc/default /etc/security /etc/security/policy.conf /etc/user_attr /etc/inet/inetd.conf /etc/inet/hosts /etc/ssh/sshd_config /etc/syslog.conf /etc/cron.d /var/spool/cron/crontabs 2&gt;/dev/null
-</div><pre>drwxr-xr-x   2 root     sys          512 Dec  3 10:38 /etc/cron.d
+</div><pre>drwxr-xr-x   2 root     sys          512 Dec  3 11:08 /etc/cron.d
 drwxr-xr-x   2 root     sys          512 Dec  1 16:35 /etc/default
 -rw-r--r--   1 root     sys          302 Jan 11  2013 /etc/group
 -r--r--r--   1 root     root          95 Dec  1 16:39 /etc/inet/hosts
@@ -1077,8 +1078,8 @@ drwxr-xr-x   2 root     sys          512 Dec  1 16:34 /var/spool/cron/crontabs
 </div>
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> ls -ld /tmp /var/tmp
-</div><pre>drwxrwxrwt   6 root     sys          397 Dec  3 10:55 /tmp
-drwxrwxrwt   3 root     sys          512 Dec  3 10:55 /var/tmp
+</div><pre>drwxrwxrwt   6 root     sys          397 Dec  3 11:13 /tmp
+drwxrwxrwt   3 root     sys          512 Dec  3 11:13 /var/tmp
 </pre><div class="rc">exit status 0</div></div>
 </div>
 </details>
@@ -1097,7 +1098,7 @@ total 0
 total 10
 -rw-------   1 root     sys          190 Jan 11  2013 adm
 -r--------   1 root     root         452 Jan 11  2013 lp
--rw-------   1 root     sys          482 Dec  1 16:35 root
+-rw-------   1 root     sys          482 Dec  3 11:13 root
 -rw-------   1 root     sys          308 Jan 11  2013 sys
 -r--------   1 root     sys          404 Dec  1 16:33 uucp
 </pre><div class="rc">exit status 0</div></div>
@@ -1110,7 +1111,7 @@ total 10
 <div class="sum">One pass over all local filesystems (remote and pseudo filesystems are pruned) at the lowest CPU priority. The matched entries are analysed by the next three checks; the temporary listing is deleted when the script exits.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> nice -n 19 find / \( ! -local -o -fstype autofs -o -fstype proc -o -fstype ctfs -o -fstype objfs -o -fstype mntfs -o -fstype devfs -o -fstype dev -o -fstype fd -o -fstype sharefs \) -prune -o ! -type l \( -perm -4000 -o -perm -2000 -o -perm -0002 -o -nouser -o -nogroup \) -ls &gt; /var/tmp/sa/out/.solaudit.16521.20261203-105507/fsscan 2&gt;/dev/null; wc -l &lt; /var/tmp/sa/out/.solaudit.16521.20261203-105507/fsscan
+<div class="ev"><div class="cl"><span class="pr">#</span> nice -n 19 find / \( ! -local -o -fstype autofs -o -fstype proc -o -fstype ctfs -o -fstype objfs -o -fstype mntfs -o -fstype devfs -o -fstype dev -o -fstype fd -o -fstype sharefs \) -prune -o ! -type l \( -perm -4000 -o -perm -2000 -o -perm -0002 -o -nouser -o -nogroup \) -ls &gt; sa/out/.solaudit.8720.20261203-111313/fsscan 2&gt;/dev/null; wc -l &lt; sa/out/.solaudit.8720.20261203-111313/fsscan
 </div><pre>     119
 </pre><div class="rc">exit status 0</div></div>
 </div>
@@ -1122,7 +1123,7 @@ total 10
 <div class="sum">99 setuid/setgid file(s) found, none in user-writable locations. Compare the list with a known-good baseline; on Solaris 11 'pkg verify' reports files whose mode differs from the package manifest.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> nawk '$3 ~ /^-/ &amp;&amp; (substr($3,4,1) ~ /[sS]/ || substr($3,7,1) ~ /[sS]/)' /var/tmp/sa/out/.solaudit.16521.20261203-105507/fsscan
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk '$3 ~ /^-/ &amp;&amp; (substr($3,4,1) ~ /[sS]/ || substr($3,7,1) ~ /[sS]/)' sa/out/.solaudit.8720.20261203-111313/fsscan
 </div><pre> 1653   24 -r-sr-xr-x   1 root     sys         23968 Jan 23  2005 /usr/bin/amd64/newtask
  1660   16 -r-sr-xr-x   2 root     bin         15592 Aug 17  2009 /usr/bin/amd64/uptime
  1660   16 -r-sr-xr-x   2 root     bin         15592 Aug 17  2009 /usr/bin/amd64/w
@@ -1232,13 +1233,13 @@ total 10
 <div class="sum">6 world-writable file(s) or non-sticky world-writable directories exist on local filesystems. Any user can modify or replace them.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> nawk '($3 ~ /^-/ &amp;&amp; substr($3,9,1) == "w") || ($3 ~ /^d/ &amp;&amp; substr($3,9,1) == "w" &amp;&amp; substr($3,10,1) !~ /[tT]/)' /var/tmp/sa/out/.solaudit.16521.20261203-105507/fsscan
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk '($3 ~ /^-/ &amp;&amp; substr($3,9,1) == "w") || ($3 ~ /^d/ &amp;&amp; substr($3,9,1) == "w" &amp;&amp; substr($3,10,1) !~ /[tT]/)' sa/out/.solaudit.8720.20261203-111313/fsscan
 </div><pre> 1291    0 -rw-rw-rw-   1 root     bin             0 Jan 11  2013 /var/adm/spellhist
-332255    1 drwxrwxrwx   3 root     root          512 Dec  3 10:55 /var/tmp/sa/out
+332255    1 drwxrwxrwx   3 root     root          512 Dec  3 11:13 /var/tmp/sa/out
 15122    1 -rw-rw-rw-   1 root     root            8 Dec 21  2001 /var/dt/dtpower/_current_scheme
-32033    1 drwxrwxrwx   2 root     sys           512 Dec  3 10:38 /var/webconsole/tmp
+32033    1 drwxrwxrwx   2 root     sys           512 Dec  3 11:09 /var/webconsole/tmp
 200004    0 -rw--w--w-   1 bin      bin             0 Jan 21  2005 /usr/oasys/tmp/TERRLOG
-4040031029    0 -rw-rw-rw-   1 root     root            0 Dec  3 10:38 /tmp/.X11-pipe/X0
+4040139033    0 -rw-rw-rw-   1 root     root            0 Dec  3 11:08 /tmp/.X11-pipe/X0
 </pre><div class="rc">exit status 0</div></div>
 <h4>Suggested fix</h4>
 <div class="fix"><span>For files remove world write; for shared directories add the sticky bit:</span>
@@ -1254,7 +1255,7 @@ total 10
 <div class="sum">Every file on local filesystems has a valid owner and group.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> nawk '$5 ~ /^[0-9]+$/ || $6 ~ /^[0-9]+$/' /var/tmp/sa/out/.solaudit.16521.20261203-105507/fsscan
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk '$5 ~ /^[0-9]+$/ || $6 ~ /^[0-9]+$/' sa/out/.solaudit.8720.20261203-111313/fsscan
 </div><pre><span class="mu">(no output)</span>
 </pre><div class="rc">exit status 0</div></div>
 </div>
@@ -1271,6 +1272,14 @@ total 10
 </details>
 <details class="f" data-s="pass" id="ESC-002">
 <summary><span class="b b-pass">PASS</span><span class="id">ESC-002</span><span class="t">sudo: configuration and permitted programs are protected</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">sudo is not configured on this host (no sudoers file found).
+</div>
+</div>
+</details>
+<details class="f" data-s="pass" id="ESC-003">
+<summary><span class="b b-pass">PASS</span><span class="id">ESC-003</span><span class="t">sudo: authentication tickets</span></summary>
 <div class="fb">
 <h4>Summary</h4>
 <div class="sum">sudo is not configured on this host (no sudoers file found).
@@ -1377,6 +1386,50 @@ PROFS_GRANTED=Basic Solaris User
 </pre><div class="rc">exit status 1</div></div>
 </div>
 </details>
+<details class="f" data-s="low" id="ESC-034" open>
+<summary><span class="b b-low">LOW</span><span class="id">ESC-034</span><span class="t">Module search paths of Perl and Python</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">Perl searches the current directory ('.') for modules, as every Perl before 5.26 does. A root-run Perl script started in a directory another user can write to, such as /tmp, may load a module planted there (CVE-2016-1238).
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> for p in /usr/bin/perl /usr/perl5/bin/perl /usr/local/bin/perl; do [ -x $p ] &amp;&amp; $p -e 'print join("\n", @INC), "\n"' 2&gt;/dev/null; done; for p in /usr/bin/python /usr/bin/python2 /usr/bin/python3 /usr/local/bin/python3; do [ -x $p ] &amp;&amp; $p -B -E -c 'import sys; print("\n".join(sys.path))' 2&gt;/dev/null; done
+</div><pre>/usr/perl5/5.8.4/lib/i86pc-solaris-64int
+/usr/perl5/5.8.4/lib
+/usr/perl5/site_perl/5.8.4/i86pc-solaris-64int
+/usr/perl5/site_perl/5.8.4
+/usr/perl5/site_perl
+/usr/perl5/vendor_perl/5.8.4/i86pc-solaris-64int
+/usr/perl5/vendor_perl/5.8.4
+/usr/perl5/vendor_perl
+.
+/usr/perl5/5.8.4/lib/i86pc-solaris-64int
+/usr/perl5/5.8.4/lib
+/usr/perl5/site_perl/5.8.4/i86pc-solaris-64int
+/usr/perl5/site_perl/5.8.4
+/usr/perl5/site_perl
+/usr/perl5/vendor_perl/5.8.4/i86pc-solaris-64int
+/usr/perl5/vendor_perl/5.8.4
+/usr/perl5/vendor_perl
+.
+
+/usr/lib/python26.zip
+/usr/lib/python2.6
+/usr/lib/python2.6/plat-sunos5
+/usr/lib/python2.6/lib-tk
+/usr/lib/python2.6/lib-old
+/usr/lib/python2.6/lib-dynload
+/usr/lib/python2.6/site-packages
+/usr/lib/python2.6/vendor-packages
+</pre><div class="rc">exit status 1</div></div>
+<div class="ev"><div class="cl"><span class="pr">#</span> ( for p in /usr/bin/perl /usr/perl5/bin/perl /usr/local/bin/perl; do [ -x $p ] &amp;&amp; $p -e 'print join("\n", @INC), "\n"' 2&gt;/dev/null; done; for p in /usr/bin/python /usr/bin/python2 /usr/bin/python3 /usr/local/bin/python3; do [ -x $p ] &amp;&amp; $p -B -E -c 'import sys; print("\n".join(sys.path))' 2&gt;/dev/null; done ) | grep '^/' | sort -u | parents | lsl | risky
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 0</div></div>
+<h4>Suggested fix</h4>
+<div class="fix"><span>Do not run Perl scripts as root from shared directories; have root's scripts change to a safe directory first. A current Perl (5.26 or later) no longer searches '.'.</span>
+</div>
+</div>
+</details>
 <details class="f" data-s="pass" id="ESC-040">
 <summary><span class="b b-pass">PASS</span><span class="id">ESC-040</span><span class="t">Programs started by SMF services are protected</span></summary>
 <div class="fb">
@@ -1403,7 +1456,7 @@ PROFS_GRANTED=Basic Solaris User
 </div><pre><span class="mu">(no output)</span>
 </pre><div class="rc">exit status 0</div></div>
 <div class="ev"><div class="cl"><span class="pr">#</span> ls -l /etc/svc/repository.db
-</div><pre>-rw-------   1 root     root     3965952 Dec  3 10:38 /etc/svc/repository.db
+</div><pre>-rw-------   1 root     root     3965952 Dec  3 11:08 /etc/svc/repository.db
 </pre><div class="rc">exit status 0</div></div>
 </div>
 </details>
@@ -1447,7 +1500,7 @@ PROFS_GRANTED=Basic Solaris User
 <div class="sum">The package database could not be read, so setuid files could not be compared with what packages deliver.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> suid_files | nawk '{ print $11 }' | egrep -v '^(/nonexistent/)' | sort &gt; /var/tmp/sa/out/.solaudit.16521.20261203-105507/su1; nawk '($2 ~ /^[fev]$/ &amp;&amp; $4 ~ /^[2-6][0-7][0-7][0-7]$/) || $2 == l { sub(/=.*/, , $1); print $1 }' /var/sadm/install/contents | sort -u &gt; /var/tmp/sa/out/.solaudit.16521.20261203-105507/su2; comm -23 /var/tmp/sa/out/.solaudit.16521.20261203-105507/su1 /var/tmp/sa/out/.solaudit.16521.20261203-105507/su2
+<div class="ev"><div class="cl"><span class="pr">#</span> suid_files | nawk '{ print $11 }' | egrep -v '^(/nonexistent/)' | sort &gt; sa/out/.solaudit.8720.20261203-111313/su1; nawk '($2 ~ /^[fev]$/ &amp;&amp; $4 ~ /^[2-6][0-7][0-7][0-7]$/) || $2 == l { sub(/=.*/, , $1); print $1 }' /var/sadm/install/contents | sort -u &gt; sa/out/.solaudit.8720.20261203-111313/su2; comm -23 sa/out/.solaudit.8720.20261203-111313/su1 sa/out/.solaudit.8720.20261203-111313/su2
 </div><pre>nawk: syntax error at source line 1
  context is
 	($2 ~ /^[fev]$/ &amp;&amp; $4 ~ /^[2-6][0-7][0-7][0-7]$/) || $2 == l { &gt;&gt;&gt;  sub(/= &lt;&lt;&lt; 
@@ -1561,10 +1614,10 @@ nawk: illegal statement at source line 1
 <div class="sum">The library search paths recorded in setuid/setgid programs are absolute and point to directories only root can change.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> suid_files | nawk '{ print $11 }' | while read f; do /usr/ccs/bin/elfdump -d "$f" 2&gt;/dev/null | nawk -v f="$f" '$2 == "RPATH" || $2 == "RUNPATH" { print f ": " $NF }'; done | sort -u &gt; /var/tmp/sa/out/.solaudit.16521.20261203-105507/rp; nawk '{ n = split($NF, d, ":"); for (i = 1; i &lt;= n; i++) if (d[i] !~ /^[\/$]/) { print; break } }' /var/tmp/sa/out/.solaudit.16521.20261203-105507/rp
+<div class="ev"><div class="cl"><span class="pr">#</span> suid_files | nawk '{ print $11 }' | while read f; do /usr/ccs/bin/elfdump -d "$f" 2&gt;/dev/null | nawk -v f="$f" '$2 == "RPATH" || $2 == "RUNPATH" { print f ": " $NF }'; done | sort -u &gt; sa/out/.solaudit.8720.20261203-111313/rp; nawk '{ n = split($NF, d, ":"); for (i = 1; i &lt;= n; i++) if (d[i] !~ /^[\/$]/) { print; break } }' sa/out/.solaudit.8720.20261203-111313/rp
 </div><pre><span class="mu">(no output)</span>
 </pre><div class="rc">exit status 0</div></div>
-<div class="ev"><div class="cl"><span class="pr">#</span> nawk '{ print $NF }' /var/tmp/sa/out/.solaudit.16521.20261203-105507/rp | tr ':' '\012' | grep '^/' | sort -u | parents | lsl | risky
+<div class="ev"><div class="cl"><span class="pr">#</span> nawk '{ print $NF }' sa/out/.solaudit.8720.20261203-111313/rp | tr ':' '\012' | grep '^/' | sort -u | parents | lsl | risky
 </div><pre><span class="mu">(no output)</span>
 </pre><div class="rc">exit status 0</div></div>
 </div>
@@ -1678,6 +1731,30 @@ nawk: illegal statement at source line 1
 -rw-------   1 root     sys          308 Jan 11  2013 /etc/inet/secret/ike.preshared
 -rw-------   1 root     sys         1831 Jan 21  2005 /etc/ppp/chap-secrets
 -rw-------   1 root     sys         1873 Jan 21  2005 /etc/ppp/pap-secrets
+</pre><div class="rc">exit status 2</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="ESC-095">
+<summary><span class="b b-pass">PASS</span><span class="id">ESC-095</span><span class="t">Access control lists on password and key files</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">No access control list gives other users or groups read access to the shadow file, the SMF repository, host keys or other key files.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> for f in /etc/shadow /etc/security/passhistory /etc/sudoers /usr/local/etc/sudoers /etc/svc/repository.db /etc/krb5/krb5.keytab /var/ldap/ldap_client_cred /etc/inet/secret/ike.preshared /etc/inet/secret/ipseckeys /etc/ssh/ssh_host_rsa_key /etc/ssh/ssh_host_dsa_key /etc/ssh/ssh_host_ecdsa_key /etc/ssh/ssh_host_ed25519_key /.ssh/id_rsa /.ssh/id_dsa /.ssh/id_ecdsa /.ssh/id_ed25519; do [ -f "$f" ] &amp;&amp; w=`acl_who r "$f"` &amp;&amp; [ -n "$w" ] &amp;&amp; echo "$f: readable through its ACL by $w"; done
+</div><pre><span class="mu">(no output)</span>
+</pre><div class="rc">exit status 1</div></div>
+</div>
+</details>
+<details class="f" data-s="pass" id="ESC-096">
+<summary><span class="b b-pass">PASS</span><span class="id">ESC-096</span><span class="t">Shared terminal sessions of root (screen, tmux)</span></summary>
+<div class="fb">
+<h4>Summary</h4>
+<div class="sum">root has no screen or tmux session sockets.
+</div>
+<h4>Commands run and output</h4>
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -ldL /tmp/tmux-0 /tmp/tmux-0/* /tmp/screens/S-root /tmp/screens/S-root/* /tmp/uscreens/S-root /tmp/uscreens/S-root/* /var/run/screen/S-root /var/run/screen/S-root/* /.screen /.screen/* 2&gt;/dev/null
+</div><pre><span class="mu">(no output)</span>
 </pre><div class="rc">exit status 2</div></div>
 </div>
 </details>
@@ -2131,15 +2208,15 @@ disabled       svc:/application/management/sma:default
 <div class="ev"><div class="cl"><span class="pr">#</span> netstat -an -f inet -P tcp | grep LISTEN; netstat -an -f inet6 -P tcp | grep LISTEN
 </div><pre>127.0.0.1.4999             *.*                0      0 49152      0 LISTEN
       *.111                *.*                0      0 49152      0 LISTEN
-      *.22                 *.*                0      0 49152      0 LISTEN
 127.0.0.1.5987             *.*                0      0 49152      0 LISTEN
 127.0.0.1.898              *.*                0      0 49152      0 LISTEN
 127.0.0.1.32771            *.*                0      0 49152      0 LISTEN
 127.0.0.1.5988             *.*                0      0 49152      0 LISTEN
 127.0.0.1.32772            *.*                0      0 49152      0 LISTEN
+      *.22                 *.*                0      0 49152      0 LISTEN
 127.0.0.1.6788             *.*                0      0 49152      0 LISTEN
 127.0.0.1.6789             *.*                0      0 49152      0 LISTEN
-127.0.0.1.32792            *.*                0      0 49152      0 LISTEN
+127.0.0.1.32780            *.*                0      0 49152      0 LISTEN
 127.0.0.1.25               *.*                0      0 49152      0 LISTEN
 127.0.0.1.587              *.*                0      0 49152      0 LISTEN
       *.22                              *.*                             0      0 49152      0 LISTEN      
@@ -2268,8 +2345,8 @@ disabled       svc:/network/talk:default
 </div>
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/nis/server svc:/network/nis/client
-</div><pre>disabled       svc:/network/nis/server:default
-disabled       svc:/network/nis/client:default
+</div><pre>disabled       svc:/network/nis/client:default
+disabled       svc:/network/nis/server:default
 </pre><div class="rc">exit status 0</div></div>
 </div>
 </details>
@@ -2379,8 +2456,8 @@ disabled       svc:/network/slp:default
 <div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/application/print/server svc:/application/print/ipp-listener svc:/application/print/rfc1179 svc:/application/cups/scheduler svc:/application/cups/in-lpd
 </div><pre>svcs: Pattern 'svc:/application/cups/scheduler' doesn't match any instances
 svcs: Pattern 'svc:/application/cups/in-lpd' doesn't match any instances
-disabled       svc:/application/print/ipp-listener:default
 disabled       svc:/application/print/server:default
+disabled       svc:/application/print/ipp-listener:default
 disabled       svc:/application/print/rfc1179:default
 </pre><div class="rc">exit status 1</div></div>
 </div>
@@ -2428,8 +2505,8 @@ disabled       svc:/network/rarp:default
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,fmri svc:/network/smb/server svc:/network/samba svc:/network/wins
 </div><pre>svcs: Pattern 'svc:/network/smb/server' doesn't match any instances
-disabled       svc:/network/wins:default
 disabled       svc:/network/samba:default
+disabled       svc:/network/wins:default
 </pre><div class="rc">exit status 1</div></div>
 </div>
 </details>
@@ -2633,22 +2710,22 @@ disabled       svc:/network/rpc/ocfserv:default
 </div>
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> svcs -H -o state,stime,fmri | nawk '$1 == "legacy_run"'
-</div><pre>legacy_run     10:38:03 lrc:/etc/rcS_d/S50sk98sol
-legacy_run     10:38:05 lrc:/etc/rc2_d/S10lu
-legacy_run     10:38:05 lrc:/etc/rc2_d/S20sysetup
-legacy_run     10:38:05 lrc:/etc/rc2_d/S40llc2
-legacy_run     10:38:05 lrc:/etc/rc2_d/S42ncakmod
-legacy_run     10:38:05 lrc:/etc/rc2_d/S47pppd
-legacy_run     10:38:05 lrc:/etc/rc2_d/S70uucp
-legacy_run     10:38:05 lrc:/etc/rc2_d/S72autoinstall
-legacy_run     10:38:05 lrc:/etc/rc2_d/S73cachefs_daemon
-legacy_run     10:38:05 lrc:/etc/rc2_d/S81dodatadm_udaplt
-legacy_run     10:38:05 lrc:/etc/rc2_d/S89PRESERVE
-legacy_run     10:38:05 lrc:/etc/rc2_d/S94ncalogd
-legacy_run     10:38:05 lrc:/etc/rc2_d/S98deallocate
-legacy_run     10:38:05 lrc:/etc/rc3_d/S16boot_server
-legacy_run     10:38:05 lrc:/etc/rc3_d/S50apache
-legacy_run     10:38:06 lrc:/etc/rc3_d/S80mipagent
+</div><pre>legacy_run     11:08:54 lrc:/etc/rcS_d/S50sk98sol
+legacy_run     11:08:56 lrc:/etc/rc2_d/S10lu
+legacy_run     11:08:56 lrc:/etc/rc2_d/S20sysetup
+legacy_run     11:08:56 lrc:/etc/rc2_d/S40llc2
+legacy_run     11:08:56 lrc:/etc/rc2_d/S42ncakmod
+legacy_run     11:08:56 lrc:/etc/rc2_d/S47pppd
+legacy_run     11:08:56 lrc:/etc/rc2_d/S70uucp
+legacy_run     11:08:56 lrc:/etc/rc2_d/S72autoinstall
+legacy_run     11:08:56 lrc:/etc/rc2_d/S73cachefs_daemon
+legacy_run     11:08:57 lrc:/etc/rc2_d/S81dodatadm_udaplt
+legacy_run     11:08:57 lrc:/etc/rc2_d/S89PRESERVE
+legacy_run     11:08:57 lrc:/etc/rc2_d/S94ncalogd
+legacy_run     11:08:57 lrc:/etc/rc2_d/S98deallocate
+legacy_run     11:08:57 lrc:/etc/rc3_d/S16boot_server
+legacy_run     11:08:57 lrc:/etc/rc3_d/S50apache
+legacy_run     11:08:57 lrc:/etc/rc3_d/S80mipagent
 </pre><div class="rc">exit status 0</div></div>
 </div>
 </details>
@@ -2757,28 +2834,28 @@ CMASK=022
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> svcs -x
 </div><pre>svc:/network/rpc/nisplus:default (NIS+)
- State: disabled since Thu Dec 03 10:37:56 2026
+ State: disabled since Thu Dec 03 11:08:52 2026
 Reason: Disabled by an administrator.
    See: http://sun.com/msg/SMF-8000-05
    See: rpc.nisd(1M)
 Impact: 1 dependent service is not running.  (Use -v for list.)
 
 svc:/network/nis/client:default (NIS (YP) client)
- State: disabled since Thu Dec 03 10:37:56 2026
+ State: disabled since Thu Dec 03 11:08:52 2026
 Reason: Disabled by an administrator.
    See: http://sun.com/msg/SMF-8000-05
    See: ypstart(1M)
 Impact: 1 dependent service is not running.  (Use -v for list.)
 
 svc:/network/ldap/client:default (LDAP client)
- State: disabled since Thu Dec 03 10:37:56 2026
+ State: disabled since Thu Dec 03 11:08:52 2026
 Reason: Disabled by an administrator.
    See: http://sun.com/msg/SMF-8000-05
    See: ldap_cachemgr(1M)
 Impact: 1 dependent service is not running.  (Use -v for list.)
 
 svc:/network/dns/client:default (DNS resolver)
- State: disabled since Thu Dec 03 10:37:56 2026
+ State: disabled since Thu Dec 03 11:08:52 2026
 Reason: Disabled by an administrator.
    See: http://sun.com/msg/SMF-8000-05
    See: resolver(3RESOLV)
@@ -3396,11 +3473,11 @@ minfree:20
 </div>
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> ls -ld /var/adm/messages /var/log/syslog /var/log/authlog /var/adm/sulog /var/adm/loginlog /var/adm/wtmpx /var/cron/log /var/audit 2&gt;/dev/null
-</div><pre>-rw-r--r--   1 root     root       39697 Dec  3 10:40 /var/adm/messages
--rw-------   1 root     root          33 Dec  1 17:08 /var/adm/sulog
--rw-r--r--   1 adm      adm        55800 Dec  3 10:55 /var/adm/wtmpx
-drwxr-xr-x   2 root     sys          512 Dec  3 10:38 /var/audit
--rw-------   1 root     root         365 Dec  3 10:38 /var/cron/log
+</div><pre>-rw-r--r--   1 root     root       49587 Dec  3 11:10 /var/adm/messages
+-rw-------   1 root     root          66 Dec  3 10:59 /var/adm/sulog
+-rw-r--r--   1 adm      adm        67332 Dec  3 11:09 /var/adm/wtmpx
+drwxr-xr-x   2 root     sys          512 Dec  3 11:08 /var/audit
+-rw-------   1 root     root         517 Dec  3 11:08 /var/cron/log
 -rw-------   1 root     sys            0 Jan 11  2013 /var/log/authlog
 -rw-r--r--   1 root     sys            0 Jan 11  2013 /var/log/syslog
 </pre><div class="rc">exit status 2</div></div>
@@ -3454,8 +3531,8 @@ disabled       svc:/network/ntp4:default
 <h4>Commands run and output</h4>
 <div class="ev"><div class="cl"><span class="pr">#</span> df -k / /var
 </div><pre>Filesystem           1024-blocks        Used   Available Capacity  Mounted on
-/dev/dsk/c0d0s0          6526353     4098258     2362832    64%    /
-/dev/dsk/c0d0s0          6526353     4098258     2362832    64%    /
+/dev/dsk/c0d0s0          6526353     4102477     2358613    64%    /
+/dev/dsk/c0d0s0          6526353     4102477     2358613    64%    /
 </pre><div class="rc">exit status 0</div></div>
 <h4>Suggested fix</h4>
 <div class="fix"><span>On ZFS root, new installations create a separate rpool/ROOT/&lt;be&gt;/var dataset; for an existing boot environment set a quota or reservation instead. Plan a separate /var at the next rebuild.</span>
@@ -3571,7 +3648,7 @@ disabled       svc:/network/ntp4:default
 <div class="sum">The list of installed patches (showrev -p reads the package database, including patches that were already part of the installed update release) is used by the checks that follow. This result comes from comparing version and patch data with a list built into the script (data as of December 2026). Nothing was probed or exploited, and vulnerabilities published later are not in the list.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> showrev -p &gt; /var/tmp/sa/out/.solaudit.16521.20261203-105507/patchlist 2&gt;/dev/null; wc -l &lt; /var/tmp/sa/out/.solaudit.16521.20261203-105507/patchlist; uname -v; sed -n 1p /etc/release
+<div class="ev"><div class="cl"><span class="pr">#</span> showrev -p &gt; sa/out/.solaudit.8720.20261203-111313/patchlist 2&gt;/dev/null; wc -l &lt; sa/out/.solaudit.8720.20261203-111313/patchlist; uname -v; sed -n 1p /etc/release
 </div><pre>     757
 Generic_147148-26
                     Oracle Solaris 10 1/13 s10x_u11wos_24a X86
@@ -3589,7 +3666,7 @@ No patch from the current kernel line 153153 (SPARC) / 153154 (x86) is installed
 This result comes from comparing version and patch data with a list built into the script (data as of December 2026). Nothing was probed or exploited, and vulnerabilities published later are not in the list.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> uname -v; egrep 'Patch: (15315[34]|15040[01])-' /var/tmp/sa/out/.solaudit.16521.20261203-105507/patchlist | cut -c1-40
+<div class="ev"><div class="cl"><span class="pr">#</span> uname -v; egrep 'Patch: (15315[34]|15040[01])-' sa/out/.solaudit.8720.20261203-111313/patchlist | cut -c1-40
 </div><pre>Generic_147148-26
 </pre><div class="rc">exit status 0</div></div>
 <h4>Suggested fix</h4>
@@ -3604,7 +3681,7 @@ This result comes from comparing version and patch data with a list built into t
 <div class="sum">A stack overflow in the PAM library (parse_user_name) can be triggered before login through SSH keyboard-interactive authentication and gives root. Public exploits exist and it has been used in real intrusions. Until patched, 'PAMAuthenticationViaKBDInt no' and 'KbdInteractiveAuthentication no' in sshd_config block the SSH route. The fix is in patch 153074 (SPARC) or 153075 (x86), revision -01 or later; the patch is not installed. A later patch that replaces this one would also contain the fix. This result comes from comparing version and patch data with a list built into the script (data as of December 2026). Nothing was probed or exploited, and vulnerabilities published later are not in the list.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /lib/libpam.so.1; egrep 'Patch: (153074|153075)-' /var/tmp/sa/out/.solaudit.16521.20261203-105507/patchlist | cut -c1-70
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /lib/libpam.so.1; egrep 'Patch: (153074|153075)-' sa/out/.solaudit.8720.20261203-111313/patchlist | cut -c1-70
 </div><pre>-rwxr-xr-x   1 root     bin        38616 Jul  4  2011 /lib/libpam.so.1
 </pre><div class="rc">exit status 0</div></div>
 <h4>Suggested fix</h4>
@@ -3619,7 +3696,7 @@ This result comes from comparing version and patch data with a list built into t
 <div class="sum">The setuid-root CDE helper dtappgather lets any local user become root. The exploit was published in the 2017 Shadow Brokers leak and is included in common attack frameworks. The fix is in patch 152649 (SPARC) or 152650 (x86), revision -02 or later; the patch is not installed. A later patch that replaces this one would also contain the fix. This result comes from comparing version and patch data with a list built into the script (data as of December 2026). Nothing was probed or exploited, and vulnerabilities published later are not in the list.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /usr/dt/bin/dtappgather; egrep 'Patch: (152649|152650)-' /var/tmp/sa/out/.solaudit.16521.20261203-105507/patchlist | cut -c1-70
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /usr/dt/bin/dtappgather; egrep 'Patch: (152649|152650)-' sa/out/.solaudit.8720.20261203-111313/patchlist | cut -c1-70
 </div><pre>-r-sr-xr-x   1 root     bin        33116 Jan 23  2005 /usr/dt/bin/dtappgather
 </pre><div class="rc">exit status 0</div></div>
 <h4>Suggested fix</h4>
@@ -3636,7 +3713,7 @@ This result comes from comparing version and patch data with a list built into t
 <div class="sum">A buffer overflow in the setuid-root CDE program dtprintinfo lets any local user become root. Public exploits exist for SPARC and x86. Revision -02 of the same patch fixes later dtprintinfo flaws and is preferable. The fix is in patch 153060 (SPARC) or 153061 (x86), revision -01 or later; the patch is not installed. A later patch that replaces this one would also contain the fix. This result comes from comparing version and patch data with a list built into the script (data as of December 2026). Nothing was probed or exploited, and vulnerabilities published later are not in the list.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /usr/dt/bin/dtprintinfo; egrep 'Patch: (153060|153061)-' /var/tmp/sa/out/.solaudit.16521.20261203-105507/patchlist | cut -c1-70
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /usr/dt/bin/dtprintinfo; egrep 'Patch: (153060|153061)-' sa/out/.solaudit.8720.20261203-111313/patchlist | cut -c1-70
 </div><pre>-r-sr-xr-x   1 root     bin       327012 Jan 23  2005 /usr/dt/bin/dtprintinfo
 </pre><div class="rc">exit status 0</div></div>
 <h4>Suggested fix</h4>
@@ -3653,7 +3730,7 @@ This result comes from comparing version and patch data with a list built into t
 <div class="sum">Flaws in the setuid-root CDE session manager dtsession and its library libDtSvc let a local user become root; a public exploit exists for CVE-2020-2696 on x86. Revision -08 fixed CVE-2020-2696, -09 CVE-2020-2851 and -10 CVE-2021-2167. The fix is in patch 125279 (SPARC) or 125280 (x86), revision -10 or later; revision -06 is installed. A later patch that replaces this one would also contain the fix. This result comes from comparing version and patch data with a list built into the script (data as of December 2026). Nothing was probed or exploited, and vulnerabilities published later are not in the list.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /usr/dt/bin/dtsession; egrep 'Patch: (125279|125280)-' /var/tmp/sa/out/.solaudit.16521.20261203-105507/patchlist | cut -c1-70
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /usr/dt/bin/dtsession; egrep 'Patch: (125279|125280)-' sa/out/.solaudit.8720.20261203-111313/patchlist | cut -c1-70
 </div><pre>-r-sr-xr-x   1 root     bin       154576 Jul 20  2012 /usr/dt/bin/dtsession
 Patch: 125280-06 Obsoletes:  Requires:  Incompatibles:  Packages: SUNW
 </pre><div class="rc">exit status 0</div></div>
@@ -3671,7 +3748,7 @@ Patch: 125280-06 Obsoletes:  Requires:  Incompatibles:  Packages: SUNW
 <div class="sum">A heap overflow in the setuid-root programs whodo and w can be triggered by any local user. Oracle rates the impact as low; the researcher who found it describes memory corruption in a setuid-root program. The fix is in patch 142529 (SPARC) or 142530 (x86), revision -02 or later; revision -01 is installed. A later patch that replaces this one would also contain the fix. This result comes from comparing version and patch data with a list built into the script (data as of December 2026). Nothing was probed or exploited, and vulnerabilities published later are not in the list.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /usr/sbin/whodo; egrep 'Patch: (142529|142530)-' /var/tmp/sa/out/.solaudit.16521.20261203-105507/patchlist | cut -c1-70
+<div class="ev"><div class="cl"><span class="pr">#</span> ls -l /usr/sbin/whodo; egrep 'Patch: (142529|142530)-' sa/out/.solaudit.8720.20261203-111313/patchlist | cut -c1-70
 </div><pre>-r-xr-xr-x  68 root     bin         5792 Jul  4  2011 /usr/sbin/whodo
 Patch: 142530-01 Obsoletes: 142285-01 Requires:  Incompatibles:  Packa
 </pre><div class="rc">exit status 0</div></div>
@@ -3687,7 +3764,7 @@ Patch: 142530-01 Obsoletes: 142285-01 Requires:  Incompatibles:  Packa
 <div class="sum">This release (update 11) or the installed patch 120068/120069 contains the in.telnetd fix.
 </div>
 <h4>Commands run and output</h4>
-<div class="ev"><div class="cl"><span class="pr">#</span> sed -n 1p /etc/release; egrep 'Patch: (120068|120069)-' /var/tmp/sa/out/.solaudit.16521.20261203-105507/patchlist | cut -c1-40; svcs -H -o state svc:/network/telnet:default 2&gt;/dev/null
+<div class="ev"><div class="cl"><span class="pr">#</span> sed -n 1p /etc/release; egrep 'Patch: (120068|120069)-' sa/out/.solaudit.8720.20261203-111313/patchlist | cut -c1-40; svcs -H -o state svc:/network/telnet:default 2&gt;/dev/null
 </div><pre>                    Oracle Solaris 10 1/13 s10x_u11wos_24a X86
 disabled
 </pre><div class="rc">exit status 0</div></div>
@@ -3715,7 +3792,7 @@ disabled
 <div class="ev"><div class="cl"><span class="pr">#</span> for b in /usr/bin/bash /usr/local/bin/bash /opt/csw/bin/bash /opt/sfw/bin/bash /usr/sfw/bin/bash; do [ -x $b ] &amp;&amp; echo "$b: `$b --version 2&gt;/dev/null | sed -n 1p`"; done
 </div><pre>/usr/bin/bash: GNU bash, version 3.2.51(1)-release (i386-pc-solaris2.10)
 </pre><div class="rc">exit status 1</div></div>
-<div class="ev"><div class="cl"><span class="pr">#</span> egrep 'Patch: (126546|126547)-' /var/tmp/sa/out/.solaudit.16521.20261203-105507/patchlist | cut -c1-40
+<div class="ev"><div class="cl"><span class="pr">#</span> egrep 'Patch: (126546|126547)-' sa/out/.solaudit.8720.20261203-111313/patchlist | cut -c1-40
 </div><pre>Patch: 126547-04 Obsoletes:  Requires:  
 </pre><div class="rc">exit status 0</div></div>
 <h4>Suggested fix</h4>
@@ -3726,7 +3803,7 @@ disabled
 </section>
 <footer>
 <p><strong>How this report was produced.</strong> Every command listed under "Commands run and output" was executed exactly as shown, with standard input closed and under a timeout. Only commands that display state were used; no configuration, service or file on the system was changed, and no network connection was initiated. Commands under "Suggested fix" were <em>not</em> run: they are proposals to review, test and apply through your normal change process.</p>
-<p><code>local_homes</code> in a command stands for the list of home directories from /etc/passwd that are on local storage (directories under NFS or autofs mount points are left out so the automounter is not triggered); <code>local_homes 100</code> limits it to root and accounts with UID 100 or higher. <code>cert_files</code> lists certificate files (*.crt, *.cer, *.cert, *.pem) under /etc outside the bundled CA trust stores and CA bundle files, and <code>cert_info</code> prints one line per certificate using <code>openssl x509 -noout -text</code> and <code>-checkend</code>. In the privilege-escalation checks, <code>parents</code> adds every parent directory of each path, <code>lsl</code> runs <code>ls -ldL</code> on each path, and <code>risky</code> keeps the entries a non-root user could change (not owned by root, writable by others, or writable by a group other than root, sys or bin); <code>abspaths</code> extracts the absolute paths from a text, <code>go_read</code> keeps files readable by group or others, <code>sudoers_files</code> lists the sudoers files present, and <code>suid_files</code> lists the setuid/setgid files found by the deep scan. Long outputs are truncated in this report. Password hashes and SNMP community strings are never included.</p>
+<p><code>local_homes</code> in a command stands for the list of home directories from /etc/passwd that are on local storage (directories under NFS or autofs mount points are left out so the automounter is not triggered); <code>local_homes 100</code> limits it to root and accounts with UID 100 or higher. <code>cert_files</code> lists certificate files (*.crt, *.cer, *.cert, *.pem) under /etc outside the bundled CA trust stores and CA bundle files, and <code>cert_info</code> prints one line per certificate using <code>openssl x509 -noout -text</code> and <code>-checkend</code>. In the privilege-escalation checks, <code>parents</code> adds every parent directory of each path, <code>lsl</code> runs <code>ls -ldL</code> on each path, and <code>risky</code> keeps the entries a non-root user could change (not owned by root, writable by others, writable by a group other than root, sys or bin, or carrying an access control list that gives another user or group write access, which <code>acl_who</code> reads with <code>ls -dV</code> and <code>getfacl</code>); <code>abspaths</code> extracts the absolute paths from a text, <code>go_read</code> keeps files readable by group or others, <code>sudoers_files</code> lists the sudoers files present, and <code>suid_files</code> lists the setuid/setgid files found by the deep scan. Long outputs are truncated in this report. Password hashes and SNMP community strings are never included.</p>
 <p>This report contains account names, network settings and security weaknesses of the host. Treat it as confidential.</p>
 </footer>
 </div>
