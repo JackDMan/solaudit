@@ -2,7 +2,7 @@
 
 A read-only, offline security audit for Oracle Solaris 10 and 11, in the spirit of [Lynis](https://github.com/CISOfy/lynis).
 
-It is a single `ksh` script with no dependencies. It runs around 180 checks and writes one self-contained HTML report. For every check the report shows:
+It is a single `ksh` script with no dependencies. It runs around 210 checks, including local privilege escalation paths and known vulnerabilities (CVEs), and writes one self-contained HTML report. For every check the report shows:
 
 - the exact command(s) that were run
 - their output
@@ -18,7 +18,8 @@ Sample reports: [Solaris 10](sample-solaris10.html) and [OpenIndiana](sample-ope
 - **Offline.** No command that opens a network connection is used: no DNS lookups, no pings, no package repository access. Home directories on NFS or autofs are skipped so the automounter is not triggered. The report loads no external resources.
 - **Only the report is written.** The script writes the report file and a private temporary directory beside it, which is removed on exit. Both are created with `umask 077`.
 - **Bounded.** Every command runs with standard input closed and under a timeout.
-- **No secrets in the report.** Password hashes and SNMP community strings are never copied into it.
+- **No secrets in the report.** Password hashes and SNMP community strings are never copied into it. Where a check looks for passwords in history or configuration files, only the file name and a count of matching lines are shown.
+- **Nothing is exploited.** Vulnerability checks compare version and patch data with a list built into the script. No exploit code is included or run.
 
 If Solaris auditing is enabled on the host, the system's own audit trail will record the commands the script runs, as it does for any other process.
 
@@ -41,13 +42,13 @@ mkdir /var/tmp/audit
 ./solaudit.sh -o /var/tmp/audit
 ```
 
-The output directory must already exist. A standard run takes about three minutes.
+The output directory must already exist. A standard run takes about four minutes.
 
 When it finishes it prints a summary and the report path:
 
 ```
-Checks: 180   High: 2   Medium: 15   Low: 56   Passed: 99   Info: 8   Skipped: 0
-Hardening index: 82 / 100
+Checks: 216   High: 8   Medium: 16   Low: 57   Passed: 123   Info: 11   Skipped: 1
+Hardening index: 81 / 100
 Report written to: /var/tmp/audit/solaudit-myhost-20261201-171502.html
 ```
 
@@ -62,7 +63,7 @@ Copy the HTML file to your workstation and open it in any browser.
 | Option | Meaning |
 |---|---|
 | `-o DIR` | Directory for the report. Must exist and be writable. Default: current directory. |
-| `-d`, `--deep` | Also scan all local filesystems for setuid, world-writable and unowned files. See below. |
+| `-d`, `--deep` | Also scan all local filesystems for setuid, world-writable and unowned files, and analyse the setuid programs found. See below. |
 | `-t SECONDS` | Timeout for each command. Default 60, minimum 5. |
 | `-q` | Quiet: do not print one line per check. |
 | `-V`, `--version` | Print the version and exit. |
@@ -132,6 +133,7 @@ The report lists account names, network settings and weaknesses of the host, so 
 | Kernel hardening | Non-executable stack and heap, ASLR, core dumps, runtime linker configuration |
 | Accounts and authentication | Password policy and hashing algorithm, empty passwords, duplicate UIDs, RBAC, sudo, cron access, home directory permissions |
 | File permissions | System file ownership and modes; setuid, world-writable and unowned files with `--deep` |
+| Privilege escalation paths | See below |
 | Network | IP forwarding, source routing, redirects, firewall, NFS shares and mounts |
 | Services | telnet, FTP, r-commands, RPC, SNMP, sendmail, X11/XDMCP and other legacy services |
 | SSH | Root login, protocol version, weak ciphers and MACs, key permissions |
@@ -141,8 +143,47 @@ The report lists account names, network settings and weaknesses of the host, so 
 | Filesystems and storage | Separate `/var`, `/tmp` size limit, nearly full filesystems |
 | Software and patching | Patch or SRU level, recent patch activity, installed compilers |
 | Zones | Zones with extra privileges or devices |
+| Known vulnerabilities | See below |
 
-Checks draw on the CIS Oracle Solaris benchmarks, the DISA STIG for Solaris 11 and Oracle's security guidelines.
+Checks draw on the CIS Oracle Solaris benchmarks, the DISA STIG for Solaris 11, Oracle's security guidelines and Oracle's Critical Patch Update advisories.
+
+### Privilege escalation paths
+
+These checks look for ways a local user could become root. They cover the ground of Linux enumeration tools such as LinEnum and linuxprivchecker, translated to Solaris: RBAC and privileges in place of capabilities, SMF in place of systemd, zones in place of containers.
+
+| Area | What is checked |
+|---|---|
+| sudo | Rules for programs that can start a shell or overwrite files, wildcards, `!` exclusions, kept environment variables; sudoers files and permitted programs that a non-root user can modify |
+| RBAC and privileges | Programs in `exec_attr` that a non-root user can modify; rights granted to every user in `policy.conf`; accounts with root-equivalent privileges such as `file_dac_write` or `proc_owner` |
+| Running processes | Executables of root processes, and their parent directories, that a non-root user can modify |
+| cron and log rotation | Every path in root's crontab and `logadm.conf`, including parent directories; files in `/tmp`; wildcards passed to tar, chown, rsync and similar |
+| Search paths and libraries | Writable or relative directories on root's `PATH`; writable library directories; `LD_*` variables in start-up files; with `--deep`, unsafe `RPATH`/`RUNPATH` in setuid programs |
+| Services and boot | SMF method programs, the SMF repository, manifests, `/etc/inittab` and `inetd.conf` programs |
+| Setuid programs (`--deep`) | Writable setuid files, setuid shells, interpreters and scripts, and setuid files that no package delivered |
+| Kernel and devices | Kernel modules and `/etc/system`; raw disk and kernel memory devices; regular accounts in the `sys` group, which can read raw disks |
+| Zones | Zone paths open to global-zone users |
+| Credentials | Readable shell histories and histories containing passwords, stored credentials in home directories, installation files with password hashes, Kerberos keytabs, LDAP and IPsec secrets, passwords in world-readable files under `/etc` |
+
+For every file checked, the script also checks each parent directory, because a user who can write to a directory can replace the file inside it.
+
+### Known vulnerabilities
+
+The script compares the host with a built-in list of well-known Solaris vulnerabilities. It works offline, so the list is only as current as the script: data is as of December 2026.
+
+| Platform | Compared | Vulnerabilities covered |
+|---|---|---|
+| Solaris 10 | Kernel patch level from `uname -v` and installed patch revisions from `showrev -p` | Kernel: CVE-2017-3623 (EBBISLAND), CVE-2012-0217, CVE-2017-3629/3630 (Stack Clash), CVE-2018-1171. Others: CVE-2020-14871 (libpam through SSH), CVE-2017-3622 (dtappgather, EXTREMEPARR), CVE-2019-2832 (dtprintinfo), CVE-2020-2696, CVE-2020-2851 and CVE-2021-2167 (dtsession), CVE-2020-2771 (whodo), CVE-2007-0882 (telnet) |
+| Solaris 11.4 | SRU number from `uname -v` | Missed Critical Patch Updates, CVE-2018-14665 (Xorg), CVE-2019-3010 (xscreensaver), CVE-2020-14871, CVE-2020-2771, CVE-2021-4034 (pkexec) |
+| Solaris 11.0 to 11.3 | Version of the `entire` package | Stack Clash, CVE-2019-3010, CVE-2020-2944, CVE-2020-2851, CVE-2020-14871, CVE-2021-3156 |
+| illumos | Build date of the kernel package | CVE-2020-27678, CVE-2023-31284, CVE-2026-114586 |
+| All | sudo and bash versions, or their patch level for Oracle's own packages | sudo: CVE-2019-14287, CVE-2019-18634, CVE-2021-3156, CVE-2023-22809, CVE-2025-32462, CVE-2025-32463. bash: Shellshock (CVE-2014-6271 and follow-ups) |
+
+Limits to keep in mind:
+
+- A pass means the host is not affected by the vulnerabilities in the list. It does not mean the host is fully patched.
+- Oracle keeps old version numbers on its own sudo and bash packages and delivers fixes as patches, so those are judged by patch revision or SRU, not by version number.
+- A Solaris 10 finding names the patch that delivered the fix. If a later patch replaced it, the report may still flag the host; check the patch history before acting.
+- Where the affected component is a setuid program that is not installed, or its setuid bit has been removed, the check passes.
 
 ## Tested on
 
@@ -150,10 +191,10 @@ Checks draw on the CIS Oracle Solaris benchmarks, the DISA STIG for Solaris 11 a
 |---|---|
 | Oracle Solaris 10 1/13 x86 (ksh88) | Tested as root, as a normal user and with `--deep` |
 | OpenIndiana Hipster (illumos, ksh93) | Tested as root, as a normal user and with `--deep` |
-| Oracle Solaris 11.4 | Not yet tested on a real system |
+| Oracle Solaris 11.4 | Not yet tested on a real system. Its vulnerability checks were exercised only by simulating an 11.4 kernel version on OpenIndiana |
 | SPARC | Not yet tested |
 
-On each tested platform a before/after comparison of the filesystem confirmed that the script changed nothing outside its report directory.
+The privilege escalation checks were validated by planting each weakness in a test VM and confirming it was reported. On each tested platform a before/after comparison of the filesystem confirmed that the script changed nothing outside its report directory.
 
 ## Notes
 

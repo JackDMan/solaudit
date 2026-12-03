@@ -23,6 +23,10 @@
 #     only on local filesystems.
 #   * Password hashes and SNMP community strings are never copied into the
 #     report.
+#   * Known vulnerabilities (CVEs) are found by comparing kernel, patch and
+#     version data with a list built into the script. No exploit is included
+#     or run. Where files are searched for passwords, only file names and
+#     match counts are reported.
 #
 # USAGE
 #   ./solaudit.sh [-o DIR] [--deep] [-t SECONDS] [-q]
@@ -39,7 +43,7 @@
 # Written for ksh88 (Solaris 10) and ksh93 (Solaris 11).
 #
 
-VERSION="1.3.1"
+VERSION="1.4.0"
 
 PATH=/usr/xpg4/bin:/usr/sbin:/usr/bin:/sbin
 export PATH
@@ -54,6 +58,7 @@ DEEP=0
 QUIET=0
 FORCE_OS=0
 AS_REL=""
+AS_KVER=""
 CMD_TIMEOUT=60
 DEEP_TIMEOUT=7200
 MAXL=200
@@ -70,6 +75,7 @@ while [ $# -gt 0 ]; do
     -q) QUIET=1 ;;
     --force-os) FORCE_OS=1 ;;
     --as-release) shift; AS_REL=$1 ;;
+    --as-kver) shift; AS_KVER=$1 ;;
     -V|--version) printf 'solaudit %s\n' "$VERSION"; exit 0 ;;
     -h|--help) usage; exit 0 ;;
     *) printf 'Unknown option: %s (try --help)\n' "$1" >&2; exit 2 ;;
@@ -118,6 +124,7 @@ if [ "$OS" != "SunOS" ] || [ "$SOL" -eq 0 ]; then
     exit 1
   fi
 fi
+if [ -n "$AS_KVER" ]; then KVER=$AS_KVER; fi
 # Testing aid (undocumented): take the Solaris 10 or 11 code paths regardless
 # of what uname reports, e.g. to exercise the Solaris 10 branches on illumos.
 case "$AS_REL" in
@@ -349,6 +356,33 @@ local_homes() {
       esac
     done
     if [ $lh_skip -eq 0 ] && [ -d "$lh_d" ]; then printf '%s\n' "$lh_d"; fi
+  done
+}
+
+# Helpers for the privilege-escalation checks (described in the report footer).
+# lsl: "ls -ldL" of every existing path read from standard input.
+lsl() { while read ll_p; do ls -ldL "$ll_p" 2>/dev/null; done; }
+# parents: every path read plus each of its parent directories.
+parents() {
+  nawk '/^\// { p = $0; sub(/\/+$/, "", p); while (p != "") { print p; sub(/\/[^\/]*$/, "", p) } print "/" }' | sort -u
+}
+# risky: keep the "ls -l" lines of files a non-root user could change: not
+# owned by root, writable by others, or writable by a group other than
+# root, sys or bin (membership of those groups is judged by ESC-061).
+risky() {
+  nawk '$1 ~ /^[-dbcps]/ && ($3 != "root" || substr($1,9,1) == "w" || (substr($1,6,1) == "w" && $4 != "root" && $4 != "sys" && $4 != "bin"))'
+}
+# go_read: keep the "ls -l" lines of files readable by group or others.
+go_read() { nawk '$1 ~ /^-/ && (substr($1,5,1) == "r" || substr($1,8,1) == "r")'; }
+# abspaths: every word of the input that is an absolute path (not /dev).
+abspaths() {
+  nawk '{ gsub(/[^A-Za-z0-9_.\/+-]/, " "); for (i = 1; i <= NF; i++) if ($i ~ /^\/[A-Za-z0-9_.]/ && $i !~ /^\/dev\//) print $i }' | sort -u
+}
+# suid_files: setuid/setgid regular files from the --deep scan listing.
+suid_files() { nawk '$3 ~ /^-/ && (substr($3,4,1) ~ /[sS]/ || substr($3,7,1) ~ /[sS]/)' "$SCAN"; }
+sudoers_files() {
+  for sf_f in /etc/sudoers /etc/sudoers.d/* /usr/local/etc/sudoers /usr/local/etc/sudoers.d/* /opt/csw/etc/sudoers /opt/csw/etc/sudoers.d/* /opt/sfw/etc/sudoers; do
+    if [ -f "$sf_f" ]; then printf '%s\n' "$sf_f"; fi
   done
 }
 
@@ -1318,6 +1352,428 @@ $ chown <user>:<group> <file>"
 else
   begin FILE-100 "$CAT" "Full local filesystem scan"
   result SKIP "The scan for setuid/setgid, world-writable and unowned files across all local filesystems was not run because it is I/O intensive. Re-run with --deep in a quiet period to include it." ""
+fi
+
+# ===========================================================================
+# PRIVILEGE ESCALATION PATHS
+# ===========================================================================
+# Ways a local non-root user could become root. Modelled on what Linux
+# enumeration tools look for (sudo, setuid, cron, PATH, libraries, secrets),
+# translated to their Solaris counterparts (RBAC, privileges, SMF, zones).
+CAT="Privilege escalation paths"
+
+E_RH=$(nawk -F: '$1 == "root" { print $6 }' /etc/passwd 2>/dev/null | sed -n '1p')
+if [ "$E_RH" = "/" ]; then E_RH=""; fi
+E_FIXOWN="Give the file or directory back to root and remove write access for others (check the owning package first; a wrong owner on a delivered file can also mean tampering):
+$ chown root <path>
+$ chmod go-w <path>"
+
+begin ESC-001 "$CAT" "sudo: rules that allow more than they appear to"
+if need_root; then
+  if [ -z "$(sudoers_files)" ]; then
+    result PASS "sudo is not configured on this host (no sudoers file found)." ""
+  else
+    cmd 'sudoers_files | while read f; do nawk -v f="$f" '\''!/^[ \t]*#/ && NF { print f ": " $0 }'\'' "$f"; done'
+    nawk '{
+      l = $0; sub(/^[^:]*: /, "", l); r = ""
+      if (l ~ /^[ \t]*Defaults/) {
+        if (l ~ /!env_reset/) r = r " [HIGH: the environment is not reset]"
+        if (l ~ /!authenticate/) r = r " [HIGH: no password is asked]"
+        if (l ~ /env_keep.*(LD_|PATH|PYTHON|PERL|RUBY|BASH_ENV|ENV[^_A-Z])/) r = r " [HIGH: a variable that controls program loading is kept]"
+        if (l ~ /(^|[ \t,])setenv/) r = r " [users may set any environment variable]"
+      } else if (l ~ /=/) {
+        c = l; sub(/^[^=]*=/, "", c)
+        if (c ~ /SETENV:/) r = r " [the user may set any environment variable]"
+        if (c ~ /!/) r = r " [an exclusion list (!) is easy to bypass]"
+        if (c ~ /\*/) r = r " [wildcard in a command]"
+        if (c ~ /\/(sh|ksh|ksh93|bash|csh|tcsh|zsh|vi|vim|view|ed|ex|more|less|pg|man|find|awk|nawk|gawk|perl|python[0-9.]*|ruby|tclsh|expect|env|nice|xargs|tar|gtar|cpio|zip|unzip|ftp|sftp|scp|ssh|rsync|nmap|gdb|mdb|dbx|truss|dtrace|script|tee|dd|cp|mv|ln|chmod|chown|chgrp|install|sed|su|pfexec|crontab|at|mount|svccfg|zlogin|zoneadm|usermod|useradd|rolemod|passwd|visudo|pkgadd|pkg|patchadd|crle|ld|make|wget|curl|nc|telnet|emacs|pico|nano|mailx|sendmail)([ ,\t]|$)/) r = r " [the program can start a shell or overwrite any file]"
+      }
+      if (r != "") print $0 "\n   ->" r
+    }' "$O" > "$TMP/l"
+    if [ -s "$TMP/l" ]; then
+      e_sev=MEDIUM
+      if grep 'HIGH:' "$TMP/l" >/dev/null; then e_sev=HIGH; fi
+      result "$e_sev" "Some sudo rules give the user full root even though they name specific commands or settings:
+$(sed -n '1,30p' "$TMP/l")
+Editors, pagers, interpreters, archivers and file-copy tools can all start a shell or replace system files, so a rule for one of them equals unrestricted root. Wildcards and '!' exclusions can be defeated with crafted arguments or by copying a program to another name." \
+"Replace such rules with purpose-built scripts owned by root, or grant a narrow RBAC profile instead. Keep env_reset on and do not keep LD_*, PATH or interpreter variables. Always edit with visudo:
+$ visudo"
+    else
+      result PASS "No sudo rule names a shell-capable program, uses wildcards or exclusions, or weakens the environment reset." ""
+    fi
+  fi
+fi
+
+begin ESC-002 "$CAT" "sudo: configuration and permitted programs are protected"
+if need_root; then
+  if [ -z "$(sudoers_files)" ]; then
+    result PASS "sudo is not configured on this host (no sudoers file found)." ""
+  else
+    cmd 'sudoers_files | parents | lsl | risky'
+    e_a=$(olines)
+    cmd 'sudoers_files | while read f; do grep -v "^[[:space:]]*#" "$f"; done | abspaths | parents | lsl | risky'
+    e_b=$(olines)
+    if [ "$e_a" -gt 0 ] || [ "$e_b" -gt 0 ]; then
+      result HIGH "A non-root user can modify the sudo configuration ($e_a path(s)) or a program, script or directory that sudo rules allow to run as root ($e_b path(s)); see output. Replacing such a file gives root at the next permitted sudo call." "$E_FIXOWN"
+    else
+      result PASS "The sudoers files, every program named in them and all their parent directories can only be changed by root." ""
+    fi
+  fi
+fi
+
+begin ESC-010 "$CAT" "RBAC: programs run with privilege are protected"
+cmd 'cat /etc/security/exec_attr /etc/security/exec_attr.d/* 2>/dev/null | nawk -F: '\''!/^#/ && $6 ~ /^\// && $7 ~ /(uid|gid|privs)=/ { p = $6; sub(/\/\*$/, "", p); print p }'\'' | parents | lsl | risky' 300
+if [ -s "$O" ]; then
+  result HIGH "$(olines) program(s) or directories that rights profiles (exec_attr) run as root or with extra privileges can be modified by a non-root user (see output). Anyone who can change such a file gains those privileges when a profile holder, or a service using the profile, runs it." "$E_FIXOWN"
+else
+  result PASS "Every program that a rights profile runs with a privileged UID, GID or privilege set, and each of its parent directories, can only be changed by root." ""
+fi
+
+begin ESC-011 "$CAT" "RBAC: rights granted to every user"
+cmd 'egrep "^(PROFS_GRANTED|AUTHS_GRANTED|AUTH_PROFS_GRANTED|CONSOLE_USER)=" /etc/security/policy.conf'
+e_p=$(ov PROFS_GRANTED); e_a=$(ov AUTHS_GRANTED); e_c=$(ov CONSOLE_USER)
+MSG=""
+case "$e_p" in ''|BasicSolarisUser) ;; *) add_msg "PROFS_GRANTED gives every user more than the Basic Solaris User profile." ;; esac
+case "$e_a" in ''|solaris.device.cdrw) ;; *) add_msg "AUTHS_GRANTED gives every user authorizations beyond the default (solaris.device.cdrw)." ;; esac
+case "$e_c" in ''|ConsoleUser) ;; *) add_msg "CONSOLE_USER gives whoever is logged in at the console a non-default profile." ;; esac
+if [ -n "$MSG" ]; then
+  result MEDIUM "${MSG}Rights listed in policy.conf apply to all accounts, including service accounts and any account an attacker takes over." \
+"Grant profiles and authorizations to named users or roles (usermod -P / -A) and return /etc/security/policy.conf to the defaults:
++ PROFS_GRANTED=Basic Solaris User
++ CONSOLE_USER=Console User"
+else
+  result PASS "policy.conf grants all users only the default profile and authorizations." ""
+fi
+
+begin ESC-012 "$CAT" "RBAC: accounts with root-equivalent privileges"
+cmd 'cat /etc/user_attr /etc/user_attr.d/* 2>/dev/null | grep -v "^#" | grep "defaultpriv=" | grep -v "^root:"'
+nawk -F: '{
+  v = $0; sub(/.*defaultpriv=/, "", v); sub(/;.*/, "", v); gsub(/\\/, "", v)
+  n = split(v, a, ","); bad = ""
+  for (i = 1; i <= n; i++)
+    if (a[i] ~ /^(all|zone|file_dac_read|file_dac_write|file_dac_search|file_chown|file_chown_self|file_owner|file_setid|proc_owner|proc_setid|proc_zone|sys_mount|sys_config|sys_devices|sys_admin|sys_linkdir|sys_res_config|dtrace_kernel|dtrace_proc|net_rawaccess)$/) bad = bad " " a[i]
+  if (bad != "") print $1 ":" bad
+}' "$O" > "$TMP/l"
+if [ -s "$TMP/l" ]; then
+  result HIGH "Accounts other than root start every process with privileges that bypass file permissions or process ownership: $(oneline "$TMP/l"). Privileges such as file_dac_write, proc_owner, sys_config or dtrace_kernel are enough to take full control of the system, so these accounts are root in all but name." \
+"Remove the privilege from the account and grant it to the one program that needs it through a rights profile instead:
+$ usermod -K defaultpriv=basic <account>"
+else
+  result PASS "No account other than root has a root-equivalent privilege in its default privilege set." ""
+fi
+
+begin ESC-020 "$CAT" "Programs of running root processes are protected"
+if need_root; then
+  cmd 'ps -e -o uid= -o pid= | nawk '\''$1 == 0 { print $2 }'\'' | while read p; do ls -l /proc/$p/path/a.out 2>/dev/null; done | nawk '\''{ print $NF }'\'' | sort -u | parents | lsl | risky' 300
+  if [ -s "$O" ]; then
+    result HIGH "$(olines) executable(s) of processes currently running as root, or directories leading to them, can be modified by a non-root user (see output). Replacing the file gives root the next time the process starts." "$E_FIXOWN"
+  else
+    result PASS "The executable of every process running as root, and each of its parent directories, can only be changed by root." ""
+  fi
+fi
+
+begin ESC-030 "$CAT" "Files and directories used by root's crontab"
+if need_root; then
+  if [ -f /var/spool/cron/crontabs/root ]; then
+    cmd 'grep -v "^#" /var/spool/cron/crontabs/root | abspaths | parents | lsl | risky'
+    if nawk '$NF != "/tmp" && $NF != "/var/tmp"' "$O" | grep . >/dev/null; then
+      result HIGH "Root's crontab refers to $(olines) file(s) or directories that a non-root user can modify (see output). This covers every path on each line, including scripts passed as arguments and output files, and all parent directories: a writable directory lets a user swap the file inside it." "$E_FIXOWN"
+    elif [ -s "$O" ]; then
+      result MEDIUM "Root's crontab reads or writes files in a shared temporary directory (/tmp or /var/tmp). A local user can create that file name first, as a symbolic link, and make root overwrite or read a file of the user's choosing." \
+"Change the job to use a directory only root can write to, for example /var/run or a private directory under /var."
+    else
+      result PASS "Every path named in root's crontab, and each parent directory, can only be changed by root." ""
+    fi
+  else
+    result PASS "root has no crontab." ""
+  fi
+fi
+
+begin ESC-031 "$CAT" "Wildcards in root's cron commands"
+if need_root; then
+  if [ -f /var/spool/cron/crontabs/root ]; then
+    cmd 'grep -v "^#" /var/spool/cron/crontabs/root | nawk '\''{ c = $0; for (i = 1; i <= 5; i++) sub(/^[ \t]*[^ \t]+/, "", c); if (c ~ /(tar|cpio|chown|chmod|chgrp|rsync|zip|scp) [^|;&]*\*/) print }'\'''
+    if [ -s "$O" ]; then
+      result LOW "$(olines) job(s) in root's crontab pass a shell wildcard to tar, cpio, chown, chmod, rsync, zip or scp. If any user can create files in the directory the wildcard expands in, a file whose name looks like an option (for example '--checkpoint-action=...' or '-R') is treated as one by the command, which can lead to command execution or changed ownership as root." \
+"Use an explicit path prefix so file names cannot be mistaken for options (./* instead of *), or pass '--' before the wildcard where the command supports it."
+    else
+      result PASS "No job in root's crontab passes a wildcard to an archive, copy or ownership command." ""
+    fi
+  else
+    result PASS "root has no crontab." ""
+  fi
+fi
+
+begin ESC-032 "$CAT" "Directories in root's command search path"
+e_cmd="egrep \"^(PATH|SUPATH)=\" /etc/default/login /etc/default/su /etc/default/cron 2>/dev/null; grep \"PATH=\" /etc/profile $E_RH/.profile $E_RH/.bashrc $E_RH/.bash_profile $E_RH/.kshrc 2>/dev/null | grep -v LD_ | grep -v \":[[:space:]]*#\""
+cmd "$e_cmd"
+nawk '{
+  v = $0; sub(/.*PATH=/, "", v); gsub(/["\047]/, "", v); sub(/[ \t;].*/, "", v)
+  if (v == "") next
+  n = split(v, d, ":")
+  for (i = 1; i <= n; i++) if (d[i] == "" || d[i] == ".") { print; break }
+}' "$O" > "$TMP/l"
+cmd "( $e_cmd ) | sed 's/^[^:=]*://' | abspaths | parents | lsl | risky"
+if [ -s "$O" ]; then
+  result HIGH "$(olines) directory(ies) on a search path used by root (login, su, cron or root's own profile) can be modified by a non-root user (see output). A program planted there under the name of a common command runs as root the next time root types that command." "$E_FIXOWN"
+elif [ -s "$TMP/l" ]; then
+  result MEDIUM "A search path used by root contains the current directory or an empty element: $(oneline "$TMP/l"). Root then runs whatever program of that name sits in the directory root happens to be in." \
+"Use absolute system directories only, for example:
++ PATH=/usr/sbin:/usr/bin"
+else
+  result PASS "Every directory on the search paths configured for root can only be changed by root, and none is relative." ""
+fi
+
+begin ESC-033 "$CAT" "Log rotation works in protected directories"
+if [ -f /etc/logadm.conf ]; then
+  cmd 'grep -v "^#" /etc/logadm.conf | abspaths | parents | lsl | risky | grep -v " /var/lp"'
+  if [ -s "$O" ]; then
+    result LOW "logadm runs as root from cron and rotates logs, or runs commands, in $(olines) location(s) that a non-root user can modify (see output). The owner of such a directory can replace a log with a link to another file and have root truncate, move or re-own it. The print spooler's own directories under /var/lp, which belong to the lp account on every system, are left out." \
+"Where the directory does not have to belong to the service account, give it to root and let the service write through group permission:
+$ chown root <directory>"
+  else
+    result PASS "Every log file, directory and command in /etc/logadm.conf sits in a location only root can change." ""
+  fi
+else
+  result SKIP "/etc/logadm.conf does not exist." ""
+fi
+
+begin ESC-040 "$CAT" "Programs started by SMF services are protected"
+cmd 'svcs -aH -o fmri | xargs svcprop -p start/exec -p stop/exec -p refresh/exec -p inetd_start/exec 2>/dev/null | nawk '\''{ p = $3; gsub(/[\\"]/, "", p); if (p ~ /^\//) print p }'\'' | sort -u | parents | lsl | risky' 300
+if [ -s "$O" ]; then
+  result HIGH "$(olines) program(s) that SMF starts for a service (start, stop, refresh or inetd methods), or directories leading to them, can be modified by a non-root user (see output). Most services start as root, so changing the program gives root at the next restart or boot." "$E_FIXOWN"
+else
+  result PASS "The method program of every SMF service, and each of its parent directories, can only be changed by root." ""
+fi
+
+begin ESC-041 "$CAT" "SMF repository, manifests, inittab and inetd configuration are protected"
+cmd 'printf "%s\n" /etc/svc/repository.db /etc/svc/manifest /etc/svc/profile /lib/svc/manifest /var/svc/manifest /var/svc/profile /lib/svc/method /lib/svc/bin /etc/inittab /etc/inet/inetd.conf | parents | lsl | risky'
+e_a=$(olines)
+cmd 'grep -v "^#" /etc/inittab /etc/inet/inetd.conf 2>/dev/null | sed "s/^[^:]*://" | abspaths | parents | lsl | risky'
+e_b=$(olines)
+cmd 'ls -l /etc/svc/repository.db'
+if [ "$e_a" -gt 0 ] || [ "$e_b" -gt 0 ]; then
+  result HIGH "The service configuration ($e_a path(s)) or a program started from /etc/inittab or inetd.conf ($e_b path(s)) can be modified by a non-root user (see output). These define what runs as root at boot." "$E_FIXOWN"
+elif nawk '$1 ~ /^-/ && substr($1,5,6) != "------"' "$O" | grep . >/dev/null; then
+  result MEDIUM "The SMF repository /etc/svc/repository.db is readable by users other than root. Service properties can hold passwords and keys." \
+"$ chmod 600 /etc/svc/repository.db"
+else
+  result PASS "The SMF repository, manifest and profile directories, /etc/inittab, inetd.conf and the programs they start can only be changed by root." ""
+fi
+
+begin ESC-050 "$CAT" "Shared library directories and linker environment"
+cmd '( printf "%s\n" /lib /lib/64 /lib/secure /usr/lib /usr/lib/64 /usr/lib/secure /usr/lib/security /etc/lib /var/ld /var/ld/ld.config /var/ld/64/ld.config /usr/local/lib /usr/sfw/lib /usr/gnu/lib /opt/csw/lib; crle 2>/dev/null | egrep "Path|Trusted" | abspaths; crle -64 2>/dev/null | egrep "Path|Trusted" | abspaths ) | parents | lsl | risky'
+e_a=$(olines)
+cp "$O" "$TMP/l"
+cmd "egrep \"LD_(PRELOAD|LIBRARY_PATH|AUDIT|CONFIG|RUN_PATH)[_0-9]*=\" /etc/profile /etc/.login /etc/default/login /etc/default/su /etc/default/cron $E_RH/.profile $E_RH/.bashrc $E_RH/.kshrc 2>/dev/null | grep -v \":[[:space:]]*#\""
+if [ "$e_a" -gt 0 ]; then
+  result HIGH "$e_a directory(ies) that the runtime linker searches for shared libraries can be modified by a non-root user: $(nawk '{ print $NF }' "$TMP/l" > "$TMP/l2"; oneline "$TMP/l2"). A library planted there is loaded into privileged programs, including setuid ones." "$E_FIXOWN"
+elif [ -s "$O" ]; then
+  result MEDIUM "A system-wide start-up file sets a runtime linker variable (LD_PRELOAD, LD_LIBRARY_PATH or similar; see output). Every login shell, or root's shell, then loads libraries from a non-default place, which is both a persistence technique and a path to root if that place is writable." \
+"Remove the setting. Record a needed library path in the program itself (link with -R) or in a wrapper script for that one program."
+else
+  result PASS "The library directories searched by the runtime linker can only be changed by root, and no system-wide start-up file sets an LD_* variable." ""
+fi
+
+if [ "$DEEP" -eq 1 ] && [ "$MYUID" = "0" ] && [ -s "$SCAN" ]; then
+  begin ESC-051 "$CAT" "Setuid programs: writable files, shells and scripts"
+  cmd "suid_files | nawk 'substr(\$3,6,1) == \"w\" || substr(\$3,9,1) == \"w\"'"
+  e_a=$(olines)
+  cmd "suid_files | nawk '{ n = split(\$11, a, \"/\"); if (a[n] ~ /^(sh|ksh|ksh93|bash|csh|tcsh|zsh|jsh|pfsh|perl|python[0-9.]*|ruby|tclsh|expect|vi|vim|view|ed|more|less|find|awk|nawk|gawk|env|xargs|tar|gtar|cpio|cp|mv|dd|tee|chmod|chown|nmap|gdb|mdb|truss|dtrace)\$/) print }'"
+  e_b=$(olines)
+  cmd "suid_files | nawk '{ print \$11 }' | xargs file 2>/dev/null | egrep -i 'script|commands text'" 600
+  e_c=$(olines)
+  if [ "$e_a" -gt 0 ] || [ "$e_b" -gt 0 ]; then
+    result HIGH "$e_a setuid/setgid file(s) are writable by group or others, and $e_b are copies of a shell, interpreter, editor or file tool (see output). The first can be overwritten with any program and keep their privilege; the second give the file owner's identity to whoever runs them. Neither occurs on a clean system." \
+"Investigate where each file came from before changing it, then remove the privilege bits:
+$ chmod ug-s <file>"
+  elif [ "$e_c" -gt 0 ]; then
+    result MEDIUM "$e_c setuid/setgid file(s) are scripts (see output). Solaris honours the setuid bit on scripts; interpreters were not written to run with privilege, and environment variables, start-up files and argument handling regularly give a way out to a shell." \
+"Replace the script with a rights profile entry for the command it runs, and remove the bit:
+$ chmod ug-s <file>"
+  else
+    result PASS "No setuid/setgid file is writable by group or others, is a shell, interpreter or editor, or is a script." ""
+  fi
+
+  begin ESC-052 "$CAT" "Setuid programs that no package delivered"
+  E_ZP=$(zoneadm list -cp 2>/dev/null | nawk -F: '$2 != "global" && $4 != "" { printf "%s%s/", (n++ ? "|" : ""), $4 }')
+  if [ -z "$E_ZP" ]; then E_ZP="/nonexistent/"; fi
+  if [ "$SOL" -eq 10 ] && [ "$ILLUMOS" -eq 0 ]; then
+    cmd "suid_files | nawk '{ print \$11 }' | egrep -v '^($E_ZP)' | sort > $TMP/su1; nawk '(\$2 ~ /^[fev]\$/ && \$4 ~ /^[2-6][0-7][0-7][0-7]\$/) || \$2 == "l" { sub(/=.*/, "", \$1); print \$1 }' /var/sadm/install/contents | sort -u > $TMP/su2; comm -23 $TMP/su1 $TMP/su2" 600
+  else
+    cmd "suid_files | nawk '{ print \$11 }' | egrep -v '^($E_ZP)|^/media/\.hal-mtab-lock\$' | sort > $TMP/su1; find /var/pkg/publisher/*/pkg -type f 2>/dev/null | xargs egrep -h '^hardlink |^file .*mode=0*[2-6][0-7][0-7][0-7]' 2>/dev/null | sed -n 's/.* path=\\([^ ]*\\).*/\\/\\1/p' | sort -u > $TMP/su2; comm -23 $TMP/su1 $TMP/su2" 1200
+  fi
+  if [ ! -s "$TMP/su2" ]; then
+    result SKIP "The package database could not be read, so setuid files could not be compared with what packages deliver." ""
+  elif [ -s "$O" ]; then
+    result MEDIUM "$(olines) setuid/setgid file(s) are not recorded as setuid or setgid in the package database (see output; hard links to packaged files and files inside zone roots are left out). They were added by hand or by third-party installers, or had the bit set after installation. Each one is an unreviewed way to run code with another identity." \
+"Confirm what installed each file. Remove the privilege bits from any that do not need them:
+$ chmod ug-s <file>"
+  else
+    result PASS "Every setuid/setgid file on local filesystems is recorded with that mode in the package database." ""
+  fi
+
+  E_ELF=""
+  for e_p in /usr/bin/elfdump /usr/ccs/bin/elfdump; do
+    if [ -x "$e_p" ]; then E_ELF=$e_p; break; fi
+  done
+  begin ESC-053 "$CAT" "Setuid programs: library search paths (RPATH / RUNPATH)"
+  if [ -z "$E_ELF" ]; then
+    result SKIP "elfdump is not installed, so the library search paths recorded in setuid programs could not be read." ""
+  else
+    cmd "suid_files | nawk '{ print \$11 }' | while read f; do $E_ELF -d \"\$f\" 2>/dev/null | nawk -v f=\"\$f\" '\$2 == \"RPATH\" || \$2 == \"RUNPATH\" { print f \": \" \$NF }'; done | sort -u > $TMP/rp; nawk '{ n = split(\$NF, d, \":\"); for (i = 1; i <= n; i++) if (d[i] !~ /^[\\/\$]/) { print; break } }' $TMP/rp" 900
+    e_a=$(olines)
+    cmd "nawk '{ print \$NF }' $TMP/rp | tr ':' '\\012' | grep '^/' | sort -u | parents | lsl | risky"
+    if [ "$e_a" -gt 0 ] || [ -s "$O" ]; then
+      result HIGH "Setuid/setgid programs search for shared libraries in unsafe places: $e_a program(s) have a relative or empty search path element (first output), and $(olines) search directory(ies) can be modified by a non-root user (second output). A library planted there runs with the program's privilege." \
+"Rebuild the program with a search path of root-owned absolute directories, or remove the setuid bit. Fix the directory ownership:
+$ chown root <directory>; chmod go-w <directory>"
+    else
+      result PASS "The library search paths recorded in setuid/setgid programs are absolute and point to directories only root can change." ""
+    fi
+  fi
+fi
+
+begin ESC-060 "$CAT" "Raw disk and kernel memory devices"
+cmd 'ls -lL /dev/mem /dev/kmem /dev/allkmem /dev/dsk /dev/rdsk /dev/md/dsk /dev/md/rdsk 2>/dev/null | nawk '\''$1 ~ /^[bc]/ { print $1, $3, $4 }'\'' | sort | uniq -c'
+if [ ! -s "$O" ]; then
+  result SKIP "No disk or memory device nodes are visible here (normal inside a non-global zone)." ""
+elif nawk 'substr($2,8,2) != "--"' "$O" | grep . >/dev/null; then
+  result HIGH "Some disk or kernel memory devices are readable or writable by every user (see the modes in the output). Reading a raw disk bypasses all file permissions, including those on /etc/shadow; writing to it gives root." \
+"Device permissions come from /etc/minor_perm. Restore the defaults (0640 root:sys for disks, 0640 root:sys for mem/kmem) and find out what changed them:
+$ grep -v '^#' /etc/minor_perm"
+else
+  result PASS "Disk and kernel memory devices are not accessible to other users. Members of the owning group (see output, normally sys) can still read raw disks; ESC-061 lists them." ""
+fi
+
+begin ESC-061 "$CAT" "Regular accounts in system groups"
+cmd 'nawk -F: '\''FNR == NR { if ($1 ~ /^(sys|bin|adm|uucp|daemon|lp|tty|mail)$/) { g[$3] = $1; m[$1] = $4 } next } $3 >= 100 && $3 != 60001 && $3 != 60002 && $3 != 65534 { r[$1] = 1; if ($4 in g) print "group " g[$4] " (primary group): " $1 } END { for (n in m) { k = split(m[n], a, ","); for (i = 1; i <= k; i++) if (a[i] in r) print "group " n ": " a[i] } }'\'' /etc/group /etc/passwd'
+if grep '^group sys' "$O" >/dev/null; then
+  result MEDIUM "Regular accounts are members of system groups (see output), including group sys. Group sys can read the raw disk devices, and with them every file on the system regardless of permissions, and owns much of /etc and /var/adm." \
+"Remove the accounts from the group (list the groups the account should keep):
+$ usermod -G <other-groups> <account>"
+elif [ -s "$O" ]; then
+  result LOW "Regular accounts are members of system groups (see output). These groups own system files, logs, printer and terminal devices, so membership gives access that ordinary file permissions were meant to prevent." \
+"Remove the accounts from the group (list the groups the account should keep):
+$ usermod -G <other-groups> <account>"
+else
+  result PASS "No regular account belongs to the sys, bin, adm, uucp, daemon, lp, tty or mail groups." ""
+fi
+
+if [ "$ZONE" = "global" ] && have zoneadm && [ -n "$(zoneadm list -cp 2>/dev/null | nawk -F: '$2 != "global" && $4 != ""')" ]; then
+  begin ESC-070 "$CAT" "Zone root directories are closed to global-zone users"
+  cmd 'zoneadm list -cp | nawk -F: '\''$2 != "global" && $4 != "" { print $4 }'\'' | lsl'
+  if nawk '$3 != "root" || substr($1,5,6) != "------"' "$O" | grep . >/dev/null; then
+    result HIGH "A zone path is accessible to users other than root (see output; it must be mode 700). The administrator of that zone can create a setuid-root program inside it, and an unprivileged user in the global zone can then run it through the zone path and become root in the global zone." \
+"$ chmod 700 <zonepath>
+$ chown root <zonepath>"
+  else
+    result PASS "Every zone path is owned by root with mode 700, so global-zone users cannot reach files inside the zones." ""
+  fi
+fi
+
+begin ESC-080 "$CAT" "Kernel modules and kernel configuration are protected"
+cmd 'printf "%s\n" /kernel /usr/kernel /platform /boot /etc/system /etc/system.d /etc/name_to_major /etc/driver_aliases /etc/driver_classes /etc/minor_perm /etc/security/device_policy /etc/security/extra_privs /etc/devlink.tab /etc/path_to_inst | parents | lsl | risky; grep -v "^\*" /etc/system 2>/dev/null | grep -i moddir | abspaths | parents | lsl | risky'
+e_a=$(olines)
+cmd 'find /kernel /usr/kernel /platform -xdev \( -type f -o -type d \) \( ! -user root -o -perm -0002 -o -perm -0020 \) -exec ls -ld {} \; 2>/dev/null | risky' 600
+if [ "$e_a" -gt 0 ] || [ -s "$O" ]; then
+  result HIGH "Kernel configuration files or directories ($e_a path(s)) or kernel modules ($(olines) path(s)) can be modified by a non-root user (see output). A changed module or /etc/system entry runs in the kernel at the next boot or module load." "$E_FIXOWN"
+else
+  result PASS "The kernel module directories, /etc/system and the driver configuration files can only be changed by root." ""
+fi
+
+begin ESC-090 "$CAT" "Shell history files"
+if need_root; then
+  cmd 'local_homes | while read d; do ls -ld "$d"/.sh_history "$d"/.bash_history "$d"/.history "$d"/.zsh_history "$d"/.mysql_history "$d"/.psql_history "$d"/.python_history "$d"/.viminfo 2>/dev/null; done | go_read'
+  e_a=$(olines)
+  cmd 'local_homes | while read d; do for h in .sh_history .bash_history .history .zsh_history; do [ -f "$d/$h" ] && egrep -c -i "(passw(or)?d|pwd|secret|token)[a-z_]*=[^ ]|sshpass|mysql .*-p[^ ]|sqlplus +[^ /]+/[^ @]|--pass(word)?[= ]|curl .*(-u|--user) +[^ ]+:[^ ]|PGPASSWORD|ldap(search|modify|add) .*-w +[^ ]" "$d/$h" /dev/null; done; done | grep -v ":0$"'
+  if [ "$e_a" -gt 0 ] && [ -s "$O" ]; then
+    result HIGH "$e_a history file(s) are readable by other users (first output), and command lines that look like they carry a password were found in history files (second output: file and number of matching lines; the lines themselves are deliberately not shown)." \
+"Make history files private, change every password that was typed on a command line, and remove the lines:
+$ chmod 600 <history-file>"
+  elif [ -s "$O" ]; then
+    result MEDIUM "Command lines that look like they carry a password were found in shell history files (see output: file and number of matching lines; the lines themselves are deliberately not shown). Anyone who later gains access to the account, or to a backup of its home directory, obtains those credentials." \
+"Change the passwords concerned, remove the lines from the history file, and pass secrets through prompts or protected files instead of command arguments."
+  elif [ "$e_a" -gt 0 ]; then
+    result MEDIUM "$e_a shell or tool history file(s) are readable by other users. Histories reveal host names, account names and sometimes passwords typed by mistake." \
+"$ chmod 600 <history-file>"
+  else
+    result PASS "History files in local home directories are private and no command line in them looks like it carries a password." ""
+  fi
+fi
+
+begin ESC-091 "$CAT" "Stored credentials in home directories"
+if need_root; then
+  cmd 'local_homes | while read d; do ls -ld "$d"/.pgpass "$d"/.my.cnf "$d"/.mylogin.cnf "$d"/.git-credentials "$d"/.aws/credentials "$d"/.azure/accessTokens.json "$d"/.docker/config.json "$d"/.smbcredentials "$d"/.s3cfg "$d"/.boto "$d"/.wgetrc "$d"/.curlrc "$d"/.ldaprc "$d"/.pypirc "$d"/.npmrc "$d"/.vnc/passwd "$d"/.ssh/id_rsa "$d"/.ssh/id_dsa "$d"/.ssh/id_ecdsa "$d"/.ssh/id_ed25519 2>/dev/null; done'
+  go_read < "$O" > "$TMP/l"
+  if [ -s "$TMP/l" ]; then
+    result HIGH "Credential files readable by other users: $(nawk '{ print $NF }' "$TMP/l" > "$TMP/l2"; oneline "$TMP/l2"). Any local user can copy the key or password and act as that account here and on every system that trusts it." \
+"Make the file private and treat the credential as exposed (replace the key or change the password):
+$ chmod 600 <file>"
+  elif [ -s "$O" ]; then
+    result INFO "$(olines) credential file(s) exist in home directories (SSH private keys, database, cloud or tool passwords), all readable by their owner only. Each one lets whoever takes over that account move on to other accounts or systems; confirm they are still needed and that private keys have a passphrase." ""
+  else
+    result PASS "No SSH private keys or stored tool credentials were found in local home directories." ""
+  fi
+fi
+
+begin ESC-092 "$CAT" "Installation files that contain password hashes"
+cmd 'for f in /etc/sysidcfg /sysidcfg /a/etc/sysidcfg /etc/svc/profile/site/*.xml /etc/svc/profile/sysconfig/*.xml; do [ -f "$f" ] && egrep -c -i "root_password|name=.password." "$f" /dev/null; done | grep -v ":0$"'
+if [ -s "$O" ]; then
+  sed 's/:[0-9]*$//' "$O" > "$TMP/l2"
+  cmd "ls -l $(tr '\012' ' ' < "$TMP/l2")"
+  if go_read < "$O" | grep . >/dev/null; then
+    result MEDIUM "Unattended-installation files that contain account password hashes are readable by other users (see output). A hash can be cracked offline, and installation passwords are often reused across many hosts." \
+"Remove the file once the installation is complete, or restrict it:
+$ chmod 400 <file>"
+  else
+    result INFO "Unattended-installation files containing account password hashes remain on the system, readable by root only (see output). They are no longer needed after installation; the same password is often used on every host built from that profile." ""
+  fi
+else
+  result PASS "No leftover installation file (sysidcfg, system configuration profile) containing a password was found." ""
+fi
+
+begin ESC-093 "$CAT" "Passwords in world-readable configuration files"
+cmd 'find /etc /usr/local/etc -xdev -type f -perm -0004 -size -400 ! -name "openssl.cnf*" 2>/dev/null | xargs egrep -c -i "^[^#]*(password|passwd|secret)[a-z_]*[[:space:]]*=[[:space:]]*[^[:space:]]" /dev/null 2>/dev/null | grep -v ":0$"' 600
+if [ -s "$O" ]; then
+  result LOW "$(olines) world-readable file(s) under /etc contain what looks like a password or secret assignment (see output: file and number of matching lines; the values are deliberately not shown). Some will be harmless settings; any that hold a real credential expose it to every local user." \
+"Review each file. Where it holds a real secret, restrict it to the account that needs it:
+$ chmod 600 <file>"
+else
+  result PASS "No world-readable file under /etc or /usr/local/etc contains a password-style assignment." ""
+fi
+
+begin ESC-094 "$CAT" "System credential stores"
+cmd 'ls -ldL /etc/krb5/krb5.keytab /etc/krb5/kadm5.keytab /var/ldap/ldap_client_cred /etc/inet/secret /etc/inet/secret/ike.preshared /etc/inet/secret/ipseckeys /etc/ppp/pap-secrets /etc/ppp/chap-secrets /var/smb/smbpasswd /etc/sfw/private/smbpasswd /etc/inet/ntp.keys /etc/security/passhistory 2>/dev/null'
+nawk '$1 ~ /^[-d]/ && ($3 != "root" || substr($1,5,6) != "------") { print $NF }' "$O" > "$TMP/l"
+if [ -s "$TMP/l" ]; then
+  result HIGH "System files that hold keys or password material are accessible to users other than root: $(oneline "$TMP/l"). Kerberos keytabs, the LDAP proxy credential, IPsec/IKE keys, PPP secrets and the password history all let a local user impersonate the host or recover passwords." \
+"$ chown root <file>
+$ chmod 600 <file>"
+elif [ -s "$O" ]; then
+  result PASS "The system credential stores present on this host are owned by root and closed to other users." ""
+else
+  result PASS "None of the checked system credential stores (Kerberos keytab, LDAP client credential, IPsec keys, PPP secrets) exist on this host." ""
+fi
+
+begin ESC-101 "$CAT" "Setuid programs allowed on user-writable filesystems"
+cmd 'nawk '\''($2 == "/tmp" || $2 == "/var/tmp" || $2 ~ /^\/(export\/)?home/) && $3 != "autofs" && $4 !~ /(^|,)nosuid/ { print $2, $3, $4 }'\'' /etc/mnttab'
+if [ -s "$O" ]; then
+  result LOW "Filesystems that ordinary users write to are mounted without nosuid: $(nawk '{ print $1 }' "$O" > "$TMP/l"; oneline "$TMP/l"). Setuid files placed there are honoured, which is what makes several attacks work: a setuid file written through a root-enabled NFS export or from a zone, or one restored from an archive, becomes usable." \
+"Add nosuid to the mount options. For /tmp, in /etc/vfstab:
++ swap - /tmp tmpfs - yes nosuid
+For a ZFS home filesystem:
+$ zfs set setuid=off <dataset>"
+else
+  result PASS "/tmp and home filesystems that are separate mounts are mounted nosuid (or are not separate filesystems)." ""
+fi
+
+begin ESC-110 "$CAT" "Tools that help an intruder"
+cmd 'for t in gdb dbx nc netcat ncat nmap socat wget curl tcpdump expect; do for d in /usr/bin /usr/sbin /usr/sfw/bin /usr/local/bin /opt/csw/bin /usr/gnu/bin; do [ -x $d/$t ] && echo $d/$t; done; done'
+if [ -s "$O" ]; then
+  result INFO "Debuggers, network tools and download clients present: $(oneline "$O"). None is a weakness in itself, but each makes it easier to bring in or build an exploit after a first foothold. On a hardened production host, remove the ones nobody needs. (Compilers are covered by PKG-003.)" ""
+else
+  result INFO "None of the checked debuggers, network tools or download clients is installed in the standard directories." ""
 fi
 
 # ===========================================================================
@@ -2541,6 +2997,341 @@ $ pkg set-property signature-policy verify" ;;
 fi
 
 # ===========================================================================
+# KNOWN VULNERABILITIES
+# ===========================================================================
+# The kernel, patch and component levels of this host compared with a list of
+# well-known Solaris vulnerabilities that is built into the script. Nothing is
+# probed or exploited, and nothing is looked up online.
+CAT="Known vulnerabilities"
+V_ASOF="December 2026"
+V_NOTE="This result comes from comparing version and patch data with a list built into the script (data as of $V_ASOF). Nothing was probed or exploited, and vulnerabilities published later are not in the list."
+V_FIX10="Apply the patch named above, or better the current Recommended patchset / Critical Patch Update from My Oracle Support, to an alternate boot environment with Live Upgrade and reboot into it at a maintenance window."
+V_FIX11="With a configured support repository, update into a new boot environment and reboot into it at a maintenance window:
+$ pkg update --be-name sru-$(date '+%Y%m%d')"
+
+# s10_rev "ID ID": highest installed revision of a Solaris 10 patch (the SPARC
+# and x86 IDs are both given); empty when it is not installed.
+s10_rev() {
+  nawk -v ids="$1" 'BEGIN { n = split(ids, w, " ") }
+    $1 == "Patch:" { split($2, p, "-"); for (i = 1; i <= n; i++) if (p[1] == w[i] && p[2] + 0 > m) m = p[2] + 0 }
+    END { if (m > 0) print m }' "$TMP/patchlist"
+}
+
+# cve_s10 ID TITLE SEVERITY FILE "PATCHIDS" MINREV SETUID(0/1) TEXT
+cve_s10() {
+  begin "$1" "$CAT" "$2"
+  v_need=$(printf '%02d' "$6")
+  v_alt=$(printf '%s\n' "$5" | tr ' ' '|')
+  if [ ! -f "$4" ]; then
+    cmd "ls -l $4"
+    result PASS "$4 is not installed, so this host is not exposed." ""
+    return
+  fi
+  cmd "ls -l $4; egrep 'Patch: ($v_alt)-' $TMP/patchlist | cut -c1-70"
+  v_r=$(s10_rev "$5")
+  v_ids=$(printf '%s\n' "$5" | sed 's/ / (SPARC) or /; s/$/ (x86)/')
+  if [ "${v_r:-0}" -ge "$6" ]; then
+    result PASS "Patch revision -$(printf '%02d' "$v_r") is installed; the fix arrived with revision -$v_need of patch $v_ids." ""
+  elif [ "$7" -eq 1 ] && ! sed -n '1p' "$O" | nawk 'substr($1,4,1) ~ /[sS]/' | grep . >/dev/null; then
+    result PASS "The fixing patch is not installed, but the setuid bit has been removed from $4, so the flaw cannot be used to gain privilege." ""
+  else
+    if [ -n "$v_r" ]; then v_have="revision -$(printf '%02d' "$v_r") is installed"; else v_have="the patch is not installed"; fi
+    v_fix="$V_FIX10"
+    if [ "$7" -eq 1 ]; then
+      v_fix="$v_fix
+If the program is not used on this host, removing its setuid bit closes the hole straight away:
+$ chmod u-s $4"
+    fi
+    result "$3" "$8 The fix is in patch $v_ids, revision -$v_need or later; $v_have. A later patch that replaces this one would also contain the fix. $V_NOTE" "$v_fix"
+  fi
+}
+
+# cve_s11 ID TITLE SEVERITY FILE MINSRU SETUID(0/1) TEXT   (Solaris 11.4)
+cve_s11() {
+  begin "$1" "$CAT" "$2"
+  cmd "uname -v; ls -l $4"
+  if [ ! -f "$4" ]; then
+    result PASS "$4 is not installed, so this host is not exposed." ""
+  elif [ "$V_SRU" -ge "$5" ]; then
+    result PASS "This host runs Solaris 11.4 SRU $V_SRU; the fix is in SRU $5 and later." ""
+  elif [ "$6" -eq 1 ] && ! sed -n '2p' "$O" | nawk 'substr($1,4,1) ~ /[sS]/' | grep . >/dev/null; then
+    result PASS "SRU $V_SRU predates the fix, but the setuid bit has been removed from $4, so the flaw cannot be used to gain privilege." ""
+  else
+    result "$3" "$7 The fix is in Solaris 11.4 SRU $5 and later; this host runs SRU $V_SRU. $V_NOTE" "$V_FIX11"
+  fi
+}
+
+if [ "$ILLUMOS" -eq 1 ]; then
+  begin CVE-ILLUMOS "$CAT" "illumos kernel build compared with known vulnerabilities"
+  cmd 'uname -v; sed -n 1p /etc/release; ls /var/pkg/publisher/*/pkg/system%2Fkernel 2>/dev/null | sed -e "s/%2C/,/g" -e "s/%3A/:/g"'
+  V_KD=$(nawk -F: 'NF > 1 && $NF ~ /^20[0-9][0-9][01][0-9][0-3][0-9]T/ { d = substr($NF, 1, 8); if (d > m) m = d } END { print m }' "$O")
+  if isnum "$V_KD"; then
+    MSG=""; SEV=""
+    if [ "$V_KD" -lt 20201022 ]; then
+      sev_up HIGH; add_msg "CVE-2020-27678: buffer overflow in libpam (parse_user_name), reachable before login through SSH keyboard-interactive authentication and giving root. Public exploits exist. Fixed in illumos on 2020-10-22."
+    fi
+    if [ "$V_KD" -lt 20230430 ]; then
+      sev_up MEDIUM; add_msg "CVE-2023-31284: kernel stack overflow through /dev/net (ddi_parse), reachable from any zone; a crash and possibly privilege escalation. Fixed on 2023-04-30."
+    fi
+    if [ "$V_KD" -lt 20261201 ]; then
+      sev_up HIGH; add_msg "CVE-2026-114586: out-of-bounds read and write in STREAMS (timod, I_FDINSERT, audit_sock) that lets a local user modify kernel memory and become root. Fixed on 2026-12-01."
+    fi
+    if [ -n "$MSG" ]; then
+      result "$SEV" "The installed kernel package was built on $V_KD, before the fix for:
+${MSG}Distributions publish a few days after a fix reaches illumos, so a build dated shortly after a fix may still lack it. $V_NOTE" \
+"Update to the current release of the distribution into a new boot environment and reboot into it:
+$ pkg update"
+    else
+      result PASS "The installed kernel package was built on $V_KD, after the fixes for the illumos vulnerabilities in the built-in list (CVE-2020-27678, CVE-2023-31284, CVE-2026-114586). A build dated only a few days after a fix may still lack it." ""
+    fi
+  else
+    result SKIP "The build date of the kernel package could not be read from the package metadata, so the kernel could not be compared with known illumos vulnerabilities." ""
+  fi
+
+elif [ "$SOL" -eq 10 ]; then
+  begin CVE-LEVEL "$CAT" "Patch inventory for the vulnerability checks"
+  cmd "showrev -p > $TMP/patchlist 2>/dev/null; wc -l < $TMP/patchlist; uname -v; sed -n 1p /etc/release" 600
+  result INFO "The list of installed patches (showrev -p reads the package database, including patches that were already part of the installed update release) is used by the checks that follow. $V_NOTE" ""
+
+  V_KID=$(uname -v | sed -n 's/^Generic_\([0-9][0-9]*\)-\([0-9][0-9]*\).*/\1/p')
+  V_KREV=$(uname -v | sed -n 's/^Generic_\([0-9][0-9]*\)-\([0-9][0-9]*\).*/\2/p')
+  begin CVE-KERNEL "$CAT" "Kernel patch level compared with known kernel vulnerabilities"
+  cmd "uname -v; egrep 'Patch: (15315[34]|15040[01])-' $TMP/patchlist | cut -c1-40"
+  if [ -z "$V_KID" ]; then
+    result SKIP "The kernel does not report a Generic_<patch>-<revision> level (normal in a branded zone), so it could not be compared." ""
+  else
+    v_new=$(s10_rev "153153 153154")
+    case "$V_KID" in
+      153153|153154) v_gen=6 ;;
+      150400|150401) v_gen=5 ;;
+      148888|148889|147147|147148) v_gen=4 ;;
+      147440|147441) v_gen=3 ;;
+      *) v_gen=1 ;;
+    esac
+    MSG=""; SEV=""
+    if [ $v_gen -le 1 ]; then
+      sev_up HIGH; add_msg "CVE-2017-3623 (EBBISLAND): remote root through the kernel RPC code, with a public exploit. Oracle states that kernels patched after 26 January 2012 are not affected; this kernel line is older."
+    fi
+    if [ $v_gen -le 1 ] && [ "$ARCH" = "i386" ]; then
+      sev_up HIGH; add_msg "CVE-2012-0217: local root on Intel 64-bit processors (sysret). Fixed by the October 2012 Critical Patch Update."
+    fi
+    if [ $v_gen -eq 3 ]; then
+      sev_up MEDIUM; add_msg "This kernel line dates from 2011-2012. Depending on the revision it may still be exposed to CVE-2017-3623 (remote root through RPC, fixed in kernels patched after 26 January 2012) and, on x86, CVE-2012-0217 (local root, fixed October 2012)."
+    fi
+    if [ $v_gen -lt 5 ] || { [ $v_gen -eq 5 ] && [ "$V_KREV" -lt 52 ]; }; then
+      sev_up HIGH; add_msg "CVE-2017-3629 and CVE-2017-3630 (Stack Clash): local root by colliding the stack with other memory; the technique is public. Fixed in 150400-52 (SPARC) / 150401-52 (x86) at the latest."
+    fi
+    if [ $v_gen -lt 5 ] || { [ $v_gen -eq 5 ] && [ "$V_KREV" -lt 62 ]; }; then
+      sev_up MEDIUM; add_msg "CVE-2018-1171: local privilege escalation in the kernel. Fixed in 150400-62 / 150401-62."
+    fi
+    if [ $v_gen -le 5 ] && [ -z "$v_new" ]; then
+      sev_up MEDIUM; add_msg "No patch from the current kernel line 153153 (SPARC) / 153154 (x86) is installed. That line started in October 2020 and carries every kernel security fix since (latest known revision: -09, January 2026)."
+    fi
+    if [ -n "$MSG" ]; then
+      result "$SEV" "The running kernel is at patch level $V_KID-$V_KREV. Compared with the built-in list it lacks:
+${MSG}$V_NOTE" "$V_FIX10"
+    elif [ -n "$v_new" ] && [ "$v_new" -lt 9 ] || { [ $v_gen -eq 6 ] && [ "$V_KREV" -lt 9 ]; }; then
+      result LOW "The kernel is on the current patch line, but a newer revision exists (153153-09 / 153154-09, January 2026). $V_NOTE" "$V_FIX10"
+    else
+      result PASS "The kernel patch level ($V_KID-$V_KREV${v_new:+, with kernel patch revision -$v_new of the 153153/153154 line installed}) contains the fixes for the kernel vulnerabilities in the built-in list." ""
+    fi
+  fi
+
+  cve_s10 CVE-2020-14871 "libpam overflow reachable through SSH (CVE-2020-14871)" HIGH /lib/libpam.so.1 "153074 153075" 1 0 \
+"A stack overflow in the PAM library (parse_user_name) can be triggered before login through SSH keyboard-interactive authentication and gives root. Public exploits exist and it has been used in real intrusions. Until patched, 'PAMAuthenticationViaKBDInt no' and 'KbdInteractiveAuthentication no' in sshd_config block the SSH route."
+  cve_s10 CVE-2017-3622 "CDE dtappgather local root, EXTREMEPARR (CVE-2017-3622)" HIGH /usr/dt/bin/dtappgather "152649 152650" 2 1 \
+"The setuid-root CDE helper dtappgather lets any local user become root. The exploit was published in the 2017 Shadow Brokers leak and is included in common attack frameworks."
+  cve_s10 CVE-2019-2832 "CDE dtprintinfo local root (CVE-2019-2832)" HIGH /usr/dt/bin/dtprintinfo "153060 153061" 1 1 \
+"A buffer overflow in the setuid-root CDE program dtprintinfo lets any local user become root. Public exploits exist for SPARC and x86. Revision -02 of the same patch fixes later dtprintinfo flaws and is preferable."
+  cve_s10 CVE-2020-2696 "CDE dtsession local root (CVE-2020-2696, CVE-2020-2851, CVE-2021-2167)" HIGH /usr/dt/bin/dtsession "125279 125280" 10 1 \
+"Flaws in the setuid-root CDE session manager dtsession and its library libDtSvc let a local user become root; a public exploit exists for CVE-2020-2696 on x86. Revision -08 fixed CVE-2020-2696, -09 CVE-2020-2851 and -10 CVE-2021-2167."
+  cve_s10 CVE-2020-2771 "whodo / w heap overflow (CVE-2020-2771)" MEDIUM /usr/sbin/whodo "142529 142530" 2 0 \
+"A heap overflow in the setuid-root programs whodo and w can be triggered by any local user. Oracle rates the impact as low; the researcher who found it describes memory corruption in a setuid-root program."
+
+  begin CVE-2007-0882 "$CAT" "telnet login without a password (CVE-2007-0882)"
+  cmd "sed -n 1p /etc/release; egrep 'Patch: (120068|120069)-' $TMP/patchlist | cut -c1-40; svcs -H -o state svc:/network/telnet:default 2>/dev/null"
+  v_u=$(sed -n 's/.*_u\([0-9][0-9]*\)wos.*/\1/p' /etc/release | sed -n '1p')
+  v_r=$(s10_rev "120068 120069")
+  if [ "${v_u:-0}" -ge 4 ] || [ "${v_r:-0}" -ge 2 ]; then
+    result PASS "This release (update ${v_u:-unknown}) or the installed patch 120068/120069 contains the in.telnetd fix." ""
+  elif grep '^online' "$O" >/dev/null; then
+    result HIGH "The telnet service is enabled and in.telnetd predates the fix for CVE-2007-0882: 'telnet -l -froot <host>' logs in as any user, including root, without a password. $V_NOTE" \
+"Disable telnet now, then apply patch 120068-02 (SPARC) / 120069-02 (x86) or later:
+$ svcadm disable svc:/network/telnet:default"
+  else
+    result MEDIUM "in.telnetd predates the fix for CVE-2007-0882 (login as any user without a password). The telnet service is not enabled, so the flaw is dormant until someone enables it. $V_NOTE" "$V_FIX10"
+  fi
+
+else
+  V_SRU=""
+  if [ "$S114" -eq 1 ]; then
+    V_SRU=$(printf '%s\n' "$KVER" | nawk -F. '{ print $3 }')
+  fi
+  if isnum "$V_SRU"; then
+    begin CVE-LEVEL "$CAT" "Solaris 11.4 SRU level compared with released security updates"
+    cmd 'uname -v'
+    # SRUs that carried a quarterly Critical Patch Update: 2, 5, 8 ... 89
+    # (monthly numbering to SRU 91), then 92, 94 and 96 (October 2026).
+    v_miss=$(nawk -v s="$V_SRU" 'BEGIN { n = 0; for (i = 2; i <= 89; i += 3) if (i > s) n++; if (s < 92) n++; if (s < 94) n++; if (s < 96) n++; print n }')
+    if [ "$v_miss" -eq 0 ]; then
+      result PASS "This host runs Solaris 11.4 SRU $V_SRU, which is at or beyond the newest SRU in the built-in list (SRU 96, October 2026). $V_NOTE" ""
+    else
+      v_sev=LOW
+      if [ "$v_miss" -ge 2 ]; then v_sev=MEDIUM; fi
+      if [ "$v_miss" -ge 8 ]; then v_sev=HIGH; fi
+      result "$v_sev" "This host runs Solaris 11.4 SRU $V_SRU. $v_miss quarterly Critical Patch Update(s) have been released since, up to SRU 96 (October 2026) in the built-in list. Each one fixes kernel, library and service vulnerabilities; several from 2026 are rated critical for services reachable over the network. $V_NOTE" "$V_FIX11"
+    fi
+
+    cve_s11 CVE-2018-14665 "Xorg local root (CVE-2018-14665)" HIGH /usr/bin/Xorg 3 1 \
+"The setuid-root X server accepts -logfile and -modulepath from any user, which lets a local user overwrite any file or load code as root. Public exploits exist, including one written for Solaris 11.4."
+    cve_s11 CVE-2019-3010 "xscreensaver local root (CVE-2019-3010)" HIGH /usr/bin/xscreensaver 12 1 \
+"The setuid-root xscreensaver on Solaris 11.4 lets a local user create files as root and so become root. A public exploit exists."
+    cve_s11 CVE-2020-14871 "libpam overflow reachable through SSH (CVE-2020-14871)" MEDIUM /lib/libpam.so.1 26 0 \
+"A stack overflow in the PAM library (parse_user_name). On Solaris 9, 10 and 11.0 it gives root before login through SSH; from 11.1 the user name is truncated first, which blocks the known SSH route, but the flaw remains in the library. Published sources disagree on whether late builds of SRU 24 and 25 already contain the fix; SRU 26 certainly does."
+    cve_s11 CVE-2020-2771 "whodo / w heap overflow (CVE-2020-2771)" MEDIUM /usr/sbin/whodo 15 0 \
+"A heap overflow in the setuid-root programs whodo and w can be triggered by any local user. Oracle rates the impact as low; the researcher who found it describes memory corruption in a setuid-root program."
+    cve_s11 CVE-2021-4034 "polkit pkexec (CVE-2021-4034, PwnKit)" MEDIUM /usr/bin/pkexec 42 1 \
+"The setuid-root pkexec mishandles an empty argument list. The public exploits rely on a feature of the Linux C library and no Solaris exploit is known, but Oracle lists Solaris 11.4 as affected."
+  else
+    begin CVE-LEVEL "$CAT" "Solaris 11 release compared with known vulnerabilities"
+    cmd 'uname -v; ls /var/pkg/publisher/*/pkg/entire 2>/dev/null | sed -e "s/%2C/,/g" -e "s/%3A/:/g"'
+    # 11.3 package versions look like 0.175.3.<SRU>.0.<build>.0; from SRU 36
+    # on the build number is the extended-support update level (36.<n>).
+    v_e=$(nawk -F- '{ print $NF }' "$O" | nawk -F'[.:]' '$1 == 0 && $2 == 175 { k = $3 * 1000000 + $4 * 1000 + $6; if (k > m) { m = k; v = $3 " " $4 " " $6 } } END { print v }')
+    set -- $v_e
+    v_min=${1:-}; v_s=${2:-0}; v_b=${3:-0}
+    if [ -z "$v_min" ]; then
+      result SKIP "The Solaris 11 release level could not be read from the package metadata, so it could not be compared with known vulnerabilities." ""
+    else
+      MSG=""; SEV=""
+      if [ "$v_min" -lt 3 ] || [ "$v_s" -lt 22 ]; then
+        sev_up HIGH; add_msg "CVE-2017-3629 / 3630 / 3631 (Stack Clash): local root; a public exploit for Solaris 11 exists. Fixed in 11.3 SRU 22."
+      fi
+      if [ "$v_min" -lt 3 ] || [ "$v_s" -lt 36 ] || [ "$v_b" -lt 14 ]; then
+        sev_up HIGH; add_msg "CVE-2019-3010: local root through the setuid xscreensaver; public exploit. Fixed in 11.3 update 36.14."
+      fi
+      if [ "$v_min" -lt 3 ] || [ "$v_s" -lt 36 ] || [ "$v_b" -lt 20 ]; then
+        sev_up HIGH; add_msg "CVE-2020-2944 and CVE-2020-2851: local root through the setuid CDE programs sdtcm_convert and dtsession; public exploit for the first. Fixed in 11.3 update 36.20."
+      fi
+      if [ "$v_min" -lt 3 ] || [ "$v_s" -lt 36 ] || [ "$v_b" -lt 22 ]; then
+        sev_up HIGH; add_msg "CVE-2020-14871: overflow in the PAM library; on 11.0 it gives root before login through SSH. Fixed in 11.3 update 36.23 (one source says 36.22)."
+      fi
+      if [ "$v_min" -lt 3 ] || [ "$v_s" -lt 36 ] || [ "$v_b" -lt 25 ]; then
+        sev_up HIGH; add_msg "CVE-2021-3156 (sudo, Baron Samedit): any local user becomes root if sudo is installed. Fixed in 11.3 update 36.25."
+      fi
+      if [ "$v_s" -lt 36 ] || [ "$v_b" -lt 37 ]; then
+        sev_up MEDIUM; add_msg "The newest extended-support update for 11.3 in the built-in list is 36.37 (October 2026)."
+      fi
+      if [ -z "$SEV" ]; then
+        result PASS "The newest 'entire' package in the image is Solaris 11.$v_min, SRU $v_s, update level $v_b, which contains the fixes in the built-in list." ""
+      else
+      result "$SEV" "The newest 'entire' package in the image is Solaris 11.$v_min, SRU $v_s, update level $v_b. Compared with the built-in list it lacks:
+${MSG}Solaris 11.0 to 11.3 receive fixes only under extended support, and many fixes exist only in 11.4. $V_NOTE" \
+"Upgrade to Solaris 11.4 and its current SRU. If the host must stay on 11.3, apply the latest extended-support update (ESU)."
+      fi
+    fi
+  fi
+fi
+
+# --- sudo and bash: third-party builds and illumos carry the upstream version
+# number, so that is compared. Oracle's own packages keep an old version
+# number and receive fixes as patches, so they are judged by patch or SRU.
+begin CVE-SUDO "$CAT" "sudo version compared with known vulnerabilities"
+cmd 'for s in /usr/bin/sudo /usr/local/bin/sudo /opt/csw/bin/sudo /opt/sfw/bin/sudo /usr/sfw/bin/sudo; do [ -x $s ] && echo "$s: `$s -V 2>/dev/null | sed -n 1p`"; done'
+if [ ! -s "$O" ]; then
+  result PASS "sudo is not installed in any of the usual locations." ""
+else
+  cp "$O" "$TMP/l2"
+  MSG=""; SEV=""
+  v_pwf=0
+  if [ "$MYUID" = "0" ] && [ -n "$(sudoers_files)" ]; then
+    cmd 'sudoers_files | while read f; do grep -v "^[[:space:]]*#" "$f" | grep "pwfeedback" | grep -v "!pwfeedback"; done'
+    if [ -s "$O" ]; then v_pwf=1; fi
+  fi
+  while read v_path v_rest; do
+    v_path=${v_path%:}
+    v_oracle=0
+    if [ "$v_path" = "/usr/bin/sudo" ] && [ "$ILLUMOS" -eq 0 ]; then v_oracle=1; fi
+    if [ $v_oracle -eq 1 ] && [ "$SOL" -eq 10 ]; then
+      v_r=$(s10_rev "152252 152253")
+      if [ "${v_r:-0}" -lt 3 ]; then sev_up MEDIUM; add_msg "$v_path: CVE-2019-14287 (a rule that excludes root, such as '(ALL, !root)', can be bypassed with -u#-1). Fixed in patch 152252-03 / 152253-03."; fi
+      if [ "${v_r:-0}" -lt 4 ]; then sev_up HIGH; add_msg "$v_path: CVE-2021-3156 (Baron Samedit: any local user becomes root, no sudo rule needed). Fixed in patch 152252-04 / 152253-04 (February 2021). Installed revision: ${v_r:-none}."; fi
+    elif [ $v_oracle -eq 1 ] && isnum "$V_SRU"; then
+      if [ "$V_SRU" -lt 15 ]; then sev_up MEDIUM; add_msg "$v_path: CVE-2019-14287 (a rule that excludes root can be bypassed with -u#-1). Fixed in 11.4 SRU 15."; fi
+      if [ "$V_SRU" -lt 30 ]; then sev_up HIGH; add_msg "$v_path: CVE-2021-3156 (Baron Samedit: any local user becomes root, no sudo rule needed). Fixed in 11.4 SRU 30."; fi
+    elif [ $v_oracle -eq 1 ]; then
+      add_msg "$v_path: Oracle's Solaris 11.3 sudo package is covered by the release check above (CVE-LEVEL)."
+    else
+      printf '%s\n' "$v_rest" | nawk -v p="$v_path" -v pwf="$v_pwf" '{
+        v = $NF; pl = 0
+        if (match(v, /p[0-9]+$/)) { pl = substr(v, RSTART + 1) + 0; v = substr(v, 1, RSTART - 1) }
+        n = split(v, a, "."); if (n < 2 || a[1] !~ /^[0-9]+$/) { print "INFO|" p ": version could not be read."; exit }
+        k = ((a[1] * 100 + a[2]) * 1000 + a[3]) * 100 + pl
+        if ((k >= 10800200 && k < 10803200) || (k >= 10900000 && k < 10900502)) print "HIGH|" p " (" $NF "): CVE-2021-3156 (Baron Samedit: any local user becomes root, no sudo rule needed). Fixed in 1.8.32 and 1.9.5p2."
+        if (k >= 10901400 && k < 10901701) print "MEDIUM|" p " (" $NF "): CVE-2025-32463 (the --chroot option lets a local user load code as root; confirmed on Linux, not confirmed on Solaris). Fixed in 1.9.17p1."
+        if (k >= 10800000 && k < 10901202) print "MEDIUM|" p " (" $NF "): CVE-2023-22809 (a user allowed to run sudoedit on one file can edit any file). Fixed in 1.9.12p2."
+        if (k < 10802800) print "MEDIUM|" p " (" $NF "): CVE-2019-14287 (a rule that excludes root can be bypassed with -u#-1). Fixed in 1.8.28."
+        if (k >= 10800800 && k < 10901701) print "LOW|" p " (" $NF "): CVE-2025-32462 (a rule written for another host can be used on this one with -h). Fixed in 1.9.17p1."
+        if (pwf == 1 && k >= 10700100 && k < 10803100) print "HIGH|" p " (" $NF "): CVE-2019-18634 (buffer overflow when pwfeedback is set, which it is in sudoers). Fixed in 1.8.31."
+      }' > "$TMP/l"
+      while IFS='|' read v_s v_m; do
+        case "$v_s" in HIGH|MEDIUM|LOW) sev_up "$v_s" ;; esac
+        add_msg "$v_m"
+      done < "$TMP/l"
+    fi
+  done < "$TMP/l2"
+  if [ -n "$SEV" ]; then
+    result "$SEV" "${MSG}$V_NOTE" \
+"Update sudo: for Oracle's package through the patch or SRU named above, for a third-party build from its supplier (the current upstream release is at https://www.sudo.ws). If sudo is not needed, remove it and use RBAC."
+  elif [ -n "$MSG" ]; then
+    result INFO "$MSG" ""
+  else
+    result PASS "No installed sudo falls in the version or patch range of the sudo vulnerabilities in the built-in list (CVE-2019-14287, CVE-2019-18634, CVE-2021-3156, CVE-2023-22809, CVE-2025-32462, CVE-2025-32463)." ""
+  fi
+fi
+
+begin CVE-2014-6271 "$CAT" "bash Shellshock (CVE-2014-6271 and follow-ups)"
+cmd 'for b in /usr/bin/bash /usr/local/bin/bash /opt/csw/bin/bash /opt/sfw/bin/bash /usr/sfw/bin/bash; do [ -x $b ] && echo "$b: `$b --version 2>/dev/null | sed -n 1p`"; done'
+if [ ! -s "$O" ]; then
+  result PASS "bash is not installed in any of the usual locations." ""
+else
+  # First and last patch level of the Shellshock fixes in each bash series.
+  nawk '{
+    p = $1; sub(/:$/, "", p); v = ""
+    for (i = 2; i <= NF; i++) if ($i ~ /^[0-9]+\.[0-9]+\.[0-9]+/) { v = $i; break }
+    sub(/[^0-9.].*$/, "", v); n = split(v, a, ".")
+    if (n < 3) { print "?|" p; next }
+    s = a[1] "." a[2]; f = -1; l = -1
+    if (s == "3.0") { f = 17; l = 22 } else if (s == "3.1") { f = 18; l = 23 } else if (s == "3.2") { f = 52; l = 57 }
+    else if (s == "4.0") { f = 39; l = 44 } else if (s == "4.1") { f = 12; l = 17 } else if (s == "4.2") { f = 48; l = 53 }
+    else if (s == "4.3") { f = 25; l = 30 } else if (a[1] < 3) { f = 9999; l = 9999 }
+    if (f < 0 || a[3] + 0 >= l) next
+    print (a[3] + 0 < f ? "OPEN|" : "PART|") p " (" v ")"
+  }' "$O" > "$TMP/l"
+  v_r=""
+  if [ "$SOL" -eq 10 ] && [ "$ILLUMOS" -eq 0 ] && grep '|/usr/bin/bash ' "$TMP/l" >/dev/null; then
+    cmd "egrep 'Patch: (126546|126547)-' $TMP/patchlist | cut -c1-40"
+    v_r=$(s10_rev "126546 126547")
+    if [ "${v_r:-0}" -ge 8 ]; then
+      grep -v '|/usr/bin/bash ' "$TMP/l" > "$TMP/l2"; cp "$TMP/l2" "$TMP/l"
+    elif [ "${v_r:-0}" -ge 6 ]; then
+      sed 's,^OPEN|/usr/bin/bash ,PART|/usr/bin/bash ,' "$TMP/l" > "$TMP/l2"; cp "$TMP/l2" "$TMP/l"
+    fi
+  fi
+  if grep '^OPEN' "$TMP/l" >/dev/null; then
+    result HIGH "A bash without the Shellshock fixes is installed: $(sed -n 's/^OPEN|//p' "$TMP/l" > "$TMP/l2"; oneline "$TMP/l2"). bash runs commands hidden in environment variables, so anything that passes outside input to a bash script in the environment (CGI programs, DHCP client scripts, restricted SSH commands, sudo rules that keep variables) lets an attacker run commands, often as root. $V_NOTE" \
+"Update bash. On Solaris 10 apply patch 126546-08 (SPARC) / 126547-08 (x86) or later; on Solaris 11 update to the current SRU; for a third-party build get the last patch level of its series from the supplier."
+  elif grep '^PART' "$TMP/l" >/dev/null; then
+    result LOW "bash has the first Shellshock fix but not the complete series of follow-up fixes (CVE-2014-7169, -7186, -7187, -6277, -6278): $(sed -n 's/^PART|//p' "$TMP/l" > "$TMP/l2"; oneline "$TMP/l2"). $V_NOTE" \
+"Update bash to the last patch level of its series (Solaris 10: patch 126546-08 / 126547-08 or later)."
+  elif grep '^?' "$TMP/l" >/dev/null; then
+    result INFO "The version of an installed bash could not be read (see output), so it could not be compared." ""
+  else
+    result PASS "Every installed bash is at a version or patch level that contains the Shellshock fixes." ""
+  fi
+fi
+
+# ===========================================================================
 # REPORT
 # ===========================================================================
 if [ -n "$LAST_CAT" ]; then printf '</section>\n' >> "$BODY"; fi
@@ -2676,7 +3467,7 @@ cat "$BODY"
 cat <<'EOF_FOOT'
 <footer>
 <p><strong>How this report was produced.</strong> Every command listed under "Commands run and output" was executed exactly as shown, with standard input closed and under a timeout. Only commands that display state were used; no configuration, service or file on the system was changed, and no network connection was initiated. Commands under "Suggested fix" were <em>not</em> run: they are proposals to review, test and apply through your normal change process.</p>
-<p><code>local_homes</code> in a command stands for the list of home directories from /etc/passwd that are on local storage (directories under NFS or autofs mount points are left out so the automounter is not triggered); <code>local_homes 100</code> limits it to root and accounts with UID 100 or higher. <code>cert_files</code> lists certificate files (*.crt, *.cer, *.cert, *.pem) under /etc outside the bundled CA trust stores and CA bundle files, and <code>cert_info</code> prints one line per certificate using <code>openssl x509 -noout -text</code> and <code>-checkend</code>. Long outputs are truncated in this report. Password hashes and SNMP community strings are never included.</p>
+<p><code>local_homes</code> in a command stands for the list of home directories from /etc/passwd that are on local storage (directories under NFS or autofs mount points are left out so the automounter is not triggered); <code>local_homes 100</code> limits it to root and accounts with UID 100 or higher. <code>cert_files</code> lists certificate files (*.crt, *.cer, *.cert, *.pem) under /etc outside the bundled CA trust stores and CA bundle files, and <code>cert_info</code> prints one line per certificate using <code>openssl x509 -noout -text</code> and <code>-checkend</code>. In the privilege-escalation checks, <code>parents</code> adds every parent directory of each path, <code>lsl</code> runs <code>ls -ldL</code> on each path, and <code>risky</code> keeps the entries a non-root user could change (not owned by root, writable by others, or writable by a group other than root, sys or bin); <code>abspaths</code> extracts the absolute paths from a text, <code>go_read</code> keeps files readable by group or others, <code>sudoers_files</code> lists the sudoers files present, and <code>suid_files</code> lists the setuid/setgid files found by the deep scan. Long outputs are truncated in this report. Password hashes and SNMP community strings are never included.</p>
 <p>This report contains account names, network settings and security weaknesses of the host. Treat it as confidential.</p>
 </footer>
 </div>
